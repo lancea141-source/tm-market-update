@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://lancea141-source.github.io/tm-market-update/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/alpine-to-lehi/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/cma-rates/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/compare/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
@@ -47,7 +47,7 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/2026-08/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/history/</loc><lastmod>2026-12-08</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-01/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-01/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-02/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
@@ -68,6 +68,8 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-10/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-10/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/lehi/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/lehi/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
@@ -92,9 +94,9 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/lehi/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/lehi/history/2026-10/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/lehi/history/2026-10/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/logan/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/logan/cma-rates/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/logan/history/</loc><lastmod>2026-12-08</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/logan/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/logan/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/logan/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/logan/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/logan/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/mapleton/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
