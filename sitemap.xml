@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://lancea141-source.github.io/tm-market-update/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/alpine-to-lehi/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/cma-rates/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/compare/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
@@ -47,7 +47,7 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/2026-08/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/history/</loc><lastmod>2026-12-08</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-01/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-01/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/history/2026-02/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
@@ -117,13 +117,15 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/sanpete-county-report/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/sanpete-county/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/sanpete-county/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/</loc><lastmod>2026-12-13</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/cma-rates/</loc><lastmod>2026-12-13</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/</loc><lastmod>2026-12-13</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/2026-09/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/2026-10/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/2026-10/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/saratoga-springs/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
