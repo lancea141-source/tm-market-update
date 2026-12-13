@@ -1,0 +1,56 @@
+# seo-sync — v1.0 — 2026-12-13
+# After each pipeline publish: canonical tags -> localwithlance.com, video links
+# -> data.json, then ping the website so it refreshes and notifies IndexNow.
+name: seo-sync
+
+on:
+  push:
+    branches: [main]
+    paths: ["**/index.html", "**/data.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seo-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Don't re-trigger on this workflow's own commit.
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Canonical tags + video links
+        id: sync
+        run: |
+          python3 scripts/seo_sync.py . > changed.txt
+          cat changed.txt
+          echo "count=$(wc -l < changed.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Commit
+        if: steps.sync.outputs.count != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- '*.html' '*.json'
+          git commit -m "seo-sync: canonical -> localwithlance.com + video links" || exit 0
+          git pull --rebase origin main
+          git push
+
+      - name: Ping localwithlance.com (refresh pages + IndexNow)
+        if: always()
+        run: |
+          # Give GitHub Pages time to deploy the new files first.
+          sleep 90
+          if [ -s changed.txt ]; then
+            while read -r slug month; do
+              curl -fsS "https://localwithlance.com/api/reports-published?area=${slug}&month=${month}" || true
+              echo
+            done < changed.txt
+          else
+            curl -fsS "https://localwithlance.com/api/reports-published?area=all" || true
+          fi
