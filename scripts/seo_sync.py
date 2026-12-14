@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """
+seo_sync.py — v1.1 — 2026-12-14 (reads areas.json, so new markets are covered automatically)
 seo_sync.py — v1.0 — 2026-12-13
 Runs in GitHub Actions after every pipeline publish (see .github/workflows/seo-sync.yml).
 
@@ -20,7 +21,8 @@ import sys
 SITE = "https://localwithlance.com/realestate/market-report"
 
 # GitHub Pages folder ("" = repo root) -> website area slug.
-AREAS = {
+# v1.1: built from areas.json (published by the pipeline); this list is only the fallback.
+FALLBACK_AREAS = {
     "": "traverse-mountain",
     "lehi": "lehi",
     "saratoga-springs": "saratoga-springs",
@@ -28,6 +30,24 @@ AREAS = {
     "herriman": "herriman",
     "logan": "logan",
 }
+SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def load_areas(root):
+    p = os.path.join(root, "areas.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        items = data.get("areas", data) if isinstance(data, dict) else data
+        out = {}
+        for a in items:
+            slug, path, status = a.get("slug"), a.get("path"), a.get("status", "live")
+            if not slug or not SLUG.match(slug) or not isinstance(path, str) or status not in ("live", "stale"):
+                continue
+            out[path.strip("/")] = slug
+        return out or dict(FALLBACK_AREAS)
+    except (OSError, ValueError, AttributeError):
+        return dict(FALLBACK_AREAS)
 
 MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 CANON = re.compile(r'\s*<link rel="canonical"[^>]*>', re.I)
@@ -88,7 +108,7 @@ def set_video(json_path, url):
 
 def main(root="."):
     changed = set()
-    for folder, slug in AREAS.items():
+    for folder, slug in load_areas(root).items():
         base = os.path.join(root, folder) if folder else root
         area_url = f"{SITE}/{slug}"
         latest_month = None
@@ -99,8 +119,8 @@ def main(root="."):
 
         hit = False
         hit |= set_canonical(os.path.join(base, "index.html"), area_url)
-        hit |= set_canonical(os.path.join(base, "history", "index.html"), area_url)
-        hit |= set_canonical(os.path.join(base, "cma-rates", "index.html"), area_url + "#cma-adjustments")
+        hit |= set_canonical(os.path.join(base, "history", "index.html"), area_url + "/past-reports")
+        hit |= set_canonical(os.path.join(base, "cma-rates", "index.html"), area_url + "/cma-adjustments")
         hit |= set_video(os.path.join(base, "data.json"), video_in(os.path.join(base, "index.html")))
 
         hist = os.path.join(base, "history")
@@ -112,6 +132,7 @@ def main(root="."):
                 # The website only has an edition page where the month has data.json.
                 if os.path.isfile(os.path.join(d, "data.json")):
                     hit |= set_canonical(os.path.join(d, "index.html"), f"{area_url}/{m}")
+                    hit |= set_canonical(os.path.join(d, "cma-rates", "index.html"), f"{area_url}/{m}/cma-adjustments")
                 else:
                     hit |= set_canonical(os.path.join(d, "index.html"), area_url)
                 hit |= set_video(os.path.join(d, "data.json"), video_in(os.path.join(d, "index.html")))
