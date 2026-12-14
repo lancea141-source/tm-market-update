@@ -1,6 +1,6 @@
 /**
  * MARKET UPDATE PIPELINE — Lance the Realtor (multi-location)
- * File: MarketPipeline_v48.2.5.gs
+ * File: MarketPipeline_v49.0.gs
  * VERSION — see const VERSION below (the banner is not the source of truth)
  * ------------------------------------------------
  * CHANGELOG
@@ -6178,8 +6178,9 @@ function computeExtras49_(c) {
 
   // geo (aggregate only) + match counts, for this market's rows
   const all = [].concat(raw.solds, raw.actives, raw.underContract, raw.backup).filter(inMarket);
-  const pts = all.filter(r => r.lat != null && r.lon != null);
-  const geoMatched = all.filter(r => r.geoSource && !/^none/.test(r.geoSource)).length;
+  const pts = all.filter(r => r.lat != null && r.lon != null && (r.geoSource === 'parcel' || r.geoSource === 'address'));
+  const geoMatched = all.filter(r => r.geoSource === 'parcel' || r.geoSource === 'address').length;   // on the parcel itself
+  const geoApprox = all.filter(r => /^(plat|subdivision|school)$/.test(r.geoSource || '')).length;   // area centre only
   let geo = null;
   if (pts.length >= 10) {
     const q = (arr, p) => { const a = arr.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.max(0, Math.floor(p * (a.length - 1))))]; };
@@ -6194,7 +6195,7 @@ function computeExtras49_(c) {
   const dt = raw.meta.dataThrough;
   const complete = !isMidMonth && !!dt && dt >= new Date(monthEnd.getFullYear(), monthEnd.getMonth(), monthEnd.getDate() - 2) && !raw.meta.strayHeaders;
 
-  return { monthly, segmentsByBand, priceBands: bands, unusualChanges, geo, geoMatched, geoUnmatched: all.length - geoMatched, excludedRows, complete,
+  return { monthly, segmentsByBand, priceBands: bands, unusualChanges, geo, geoMatched, geoApprox, geoUnmatched: all.length - geoMatched - geoApprox, excludedRows, complete,
     dataThrough: dt ? ymd_(dt) : null, monthKey };
 }
 
@@ -6239,7 +6240,7 @@ function data49_(s) {
     ppsfBySegment: (s.segments || []).map(g => Object.assign({ label: g.label }, segLabel(g.label), { ppsf: round0_(g.medPpsf), n: g.n })),
     monthly: x.monthly || [],
     quality: { smallSampleMonth: s.sales30 < GATES_.sampleSmallN, smallSample3: s.sales3 < GATES_.sampleSmallN, unusualChanges: x.unusualChanges || [],
-      complete: !!x.complete, geoMatched: x.geoMatched || 0, geoUnmatched: x.geoUnmatched || 0, excludedRows: x.excludedRows || 0 },
+      complete: !!x.complete, geoMatched: x.geoMatched || 0, geoApprox: x.geoApprox || 0, geoUnmatched: x.geoUnmatched || 0, excludedRows: x.excludedRows || 0 },
     segmentsByBand: x.segmentsByBand || [],
     geo: x.geo || null,
     videoUrl: videoUrlFor_(mk) || ''
