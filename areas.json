@@ -1,0 +1,234 @@
+[
+ {
+  "slug": "draper",
+  "name": "Draper",
+  "path": "draper/",
+  "county": "Salt Lake",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "grantsville",
+  "name": "Grantsville",
+  "path": "grantsville/",
+  "county": "Tooele",
+  "parent": "tooele-county",
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-07",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "herriman",
+  "name": "Herriman",
+  "path": "herriman/",
+  "county": "Salt Lake",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "lehi",
+  "name": "Lehi",
+  "path": "lehi/",
+  "county": "Utah",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "logan",
+  "name": "Logan",
+  "path": "logan/",
+  "county": "Cache",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "mapleton",
+  "name": "Mapleton",
+  "path": "mapleton/",
+  "county": "Utah",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "saratoga-springs",
+  "name": "Saratoga Springs",
+  "path": "saratoga-springs/",
+  "county": "Utah",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "stansbury-park",
+  "name": "Stansbury Park",
+  "path": "stansbury-park/",
+  "county": "Tooele",
+  "parent": "tooele-county",
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-07",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "tooele-city",
+  "name": "Tooele City",
+  "path": "tooele-city/",
+  "county": "Tooele",
+  "parent": "tooele-county",
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-07",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "tooele-county",
+  "name": "Tooele County",
+  "path": "tooele-county/",
+  "county": "Tooele",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "traverse-mountain",
+  "name": "Traverse Mountain",
+  "path": "",
+  "county": "Utah",
+  "parent": null,
+  "latestMonth": "2026-11",
+  "months": [
+   "2026-01",
+   "2026-02",
+   "2026-03",
+   "2026-04",
+   "2026-05",
+   "2026-06",
+   "2026-07",
+   "2026-08",
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
+  "slug": "compare",
+  "name": "Market Comparison",
+  "path": "compare/",
+  "status": "tool"
+ }
+]
