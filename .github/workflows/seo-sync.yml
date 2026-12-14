@@ -6,7 +6,7 @@ name: seo-sync
 on:
   push:
     branches: [main]
-    paths: ["**/index.html", "**/data.json"]
+    paths: ["**/index.html", "**/data.json", "areas.json"]
   workflow_dispatch:
 
 permissions:
