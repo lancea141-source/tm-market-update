@@ -28,10 +28,11 @@
   "path": "eagle-mountain/",
   "county": "Utah",
   "parent": null,
-  "latestMonth": "2026-09",
+  "latestMonth": "2026-10",
   "months": [
    "2026-07",
-   "2026-09"
+   "2026-09",
+   "2026-10"
   ],
   "hasVideo": false,
   "status": "live"
