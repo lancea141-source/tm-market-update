@@ -1,6 +1,6 @@
 /**
  * MARKET UPDATE PIPELINE — Lance the Realtor (multi-location)
- * File: MarketPipeline_v49.0.gs
+ * File: MarketPipeline_v49.1.gs
  * VERSION — see const VERSION below (the banner is not the source of truth)
  * ------------------------------------------------
  * CHANGELOG
@@ -298,6 +298,9 @@
  *  v40.0 header-name parsing, Run Log.  v39 month-anchored reports.
  *  (Full v24–v45 notes: see MarketPipeline_v45.0 file / prior versions.)
  * ------------------------------------------------
+ *  v49.1 parcel GPS fix: downloads only the parcels in the sheet's cities (Eagle Mountain
+ *        23k instead of Utah County's 286k), stops at ~3.5 min so it never hits Google's limit
+ *        and keeps what it found, progress toasts, 📍 Fill Parcel GPS checkbox on ▶ Run (phone).
  *  v49.0 website data: data.json schemaVersion 2 (period, labels, direction, supply, deal,
  *        ppsfBySegment, monthly, quality, segmentsByBand, geo, videoUrl) on the live page and every
  *        history month · areas.json manifest · guards (labels, incomplete runs, backfill never
@@ -309,7 +312,7 @@
  * small fixes stay in the THIRD digit (v46.0 → v46.1).
  */
 
-const VERSION = 'v49.0';
+const VERSION = 'v49.1';
 
 // ============================================================
 // v46.0 — CONTEXT (bound script OR library). When used as a library,
@@ -811,7 +814,8 @@ const RUN_ACTIONS = [
   ['💬 Set Claude Chat Link', 'setChatLink', '(desktop) Tag registry entries with the current chat'],
   ['📊 Toggle Public Accuracy Line', 'toggleAccuracyPublic', 'Show / hide the track-record line on the public rates page. Default: hidden (the scorecard stays private). Phone-safe.'],
   ['🟢 Toggle Public Deal Count', 'toggleDealsPublic', 'Show / hide the COUNT of listings priced well below the model on the public report (never addresses). Default: hidden. Phone-safe.'],
-  ['🧭 Toggle Public Market Direction', 'toggleMarketDirection', 'Show / hide the "Market direction" section under the Market Index on the public report (market facts only — nothing about our estimates). Default: hidden. Phone-safe.']
+  ['🧭 Toggle Public Market Direction', 'toggleMarketDirection', 'Show / hide the "Market direction" section under the Market Index on the public report (market facts only — nothing about our estimates). Default: hidden. Phone-safe.'],
+  ['📍 Fill Parcel GPS', 'fillParcelGps', 'Find each home\'s parcel location (Lat/Lon). Saves as it goes — if it says "run again", tick it again. Phone-safe.']
 ];
 
 function runHeaderTitle_() { return '📊 MARKET REPORT — CONTROL PANEL · ' + VERSION + ' · ' + marketLabel_(); }
@@ -6363,8 +6367,7 @@ function geoFill_(budgetMs) {
     const rows = byCounty[svc];
     const fresh = rows.filter(i => !src[i]).length;
     const last = props_().getProperty('GEO_LAST_SCAN_' + svc) || '';
-    const resume = Number(props_().getProperty('GEO_RESUME_' + svc) || 0);
-    if (!fresh && last === month && !resume) { notes.push(svc.replace('Parcels_', '') + ': ' + rows.length + ' still unmatched (rescanned monthly)'); return; }
+    if (!fresh && last === month) { notes.push(svc.replace('Parcels_', '') + ': ' + rows.length + ' still unmatched (rescanned monthly)'); return; }
     if (Date.now() - t0 > budgetMs - 15000) { stoppedEarly = true; return; }
     const wantId = {}, wantAddr = {}, wantPlat = {};
     rows.forEach(i => {
@@ -6374,21 +6377,25 @@ function geoFill_(budgetMs) {
     });
     const hitId = {}, hitAddr = {}, hitPlat = {};
     const base = GEO_SVC_ + svc + '/FeatureServer/0/query';
-    let count = 0;
-    try {
-      const c = JSON.parse(UrlFetchApp.fetch(base + '?where=1%3D1&returnCountOnly=true&f=json', { muteHttpExceptions: true }).getContentText());
-      count = c.count || 0;
-    } catch (e) { count = 0; }
+    // v49.1 — only this sheet's cities (a whole county can be 286k parcels)
+    const cityList = Array.from(new Set(rows.map(i => String(V['City'][i] || '').trim().toUpperCase().replace(/'/g, "''")).filter(Boolean)));
+    let where = cityList.length ? "UPPER(PARCEL_CITY) IN ('" + cityList.join("','") + "')" : '1=1';
+    const countOf = w => { try { return JSON.parse(UrlFetchApp.fetch(base + '?where=' + encodeURIComponent(w) + '&returnCountOnly=true&f=json', { muteHttpExceptions: true }).getContentText()).count || 0; } catch (e) { return 0; } };
+    let count = countOf(where);
+    if (!count && where !== '1=1') { where = '1=1'; count = countOf(where); }
+    const resumeKey = 'GEO_RESUME_' + svc + '_' + Utilities.base64EncodeWebSafe(where).slice(0, 40);
     if (!count) { notes.push(svc.replace('Parcels_', '') + ': parcel layer not reachable — try again later'); return; }
     const pages = Math.ceil(count / 2000);
+    const resume = Math.min(Number(props_().getProperty(resumeKey) || 0), Math.max(pages - 1, 0));
     const order = [];
     for (let p = resume; p < pages; p++) order.push(p);
     for (let p = 0; p < Math.min(resume, pages); p++) order.push(p);
     let done = 0;
     for (let w = 0; w < order.length; w += 8) {
-      if (Date.now() - t0 > budgetMs - 10000) { stoppedEarly = true; props_().setProperty('GEO_RESUME_' + svc, String(order[w])); break; }
+      if (Date.now() - t0 > budgetMs - 10000) { stoppedEarly = true; props_().setProperty(resumeKey, String(order[w])); break; }
       const wave = order.slice(w, w + 8);
-      const reqs = wave.map(p => ({ url: base + '?where=1%3D1&outFields=PARCEL_ID,PARCEL_ADD,PARCEL_CITY&returnCentroid=true&returnGeometry=false&outSR=4326' +
+      try { SpreadsheetApp.getActive().toast('📍 ' + svc.replace('Parcels_', '') + ' parcels: page ' + (w + 1) + ' of ' + pages, '📍 Fill Parcel GPS', 10); } catch (e) {}
+      const reqs = wave.map(p => ({ url: base + '?where=' + encodeURIComponent(where) + '&outFields=PARCEL_ID,PARCEL_ADD,PARCEL_CITY&returnCentroid=true&returnGeometry=false&outSR=4326' +
         '&orderByFields=OBJECTID&resultOffset=' + (p * 2000) + '&resultRecordCount=2000&f=json', muteHttpExceptions: true }));
       let res;
       try { res = UrlFetchApp.fetchAll(reqs); } catch (e) { res = []; }
@@ -6416,7 +6423,7 @@ function geoFill_(budgetMs) {
       });
     }
     const full = done === pages && !stoppedEarly;
-    if (full) { props_().deleteProperty('GEO_RESUME_' + svc); props_().setProperty('GEO_LAST_SCAN_' + svc, month); }
+    if (full) { props_().deleteProperty(resumeKey); props_().setProperty('GEO_LAST_SCAN_' + svc, month); }
     let nId = 0, nAddr = 0;
     rows.forEach(i => {
       const id = geoId_(V['Tax ID'][i]);
@@ -6468,7 +6475,7 @@ function geoFill_(budgetMs) {
     ['plat', 'subdivision', 'school', 'none', 'blank'].filter(k => tally[k]).map(k => k + ' ' + tally[k]).join(' · ') +
     (notes.length ? ' · ' + notes.join(' · ') : '') + (stoppedEarly ? ' · ⏱ stopped for time — run 📍 Fill Parcel GPS again' : '');
 }
-function fillParcelGps() { return geoFill_(300000); }
+function fillParcelGps() { return geoFill_(210000); }   // v49.1: well under Google's 6-minute limit
 function menuFillParcelGps() { const r = runLogged_('fillParcelGps'); alertIfDesktop_(r); }
 
 // ---------- areas.json (spec B) ----------
