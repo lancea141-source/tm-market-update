@@ -2792,11 +2792,15 @@ function refreshSitemap_(g, token) {
   const urls = tree.filter(e => e.type === 'blob' && /(^|\/)index\.html$/.test(e.path) && !SITEMAP_SKIP_.test(e.path))
     .map(e => e.path.replace(/index\.html$/, '')).sort();
   if (!urls.length) return 0;
+  // v49.0 — keep every other page's lastmod, so a market's run only changes its own lines (no churn commits)
+  const prevMod = {};
+  try { const cur = ghGetFile_(g, token, 'sitemap.xml'); String(cur && cur.text || '').replace(/<loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod>/g, (m, l, d) => { prevMod[l] = d; return m; }); } catch (e) {}
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map(u => {
       const isLive = !/history\//.test(u);
       const touched = u === live || u === live + 'cma-rates/' || u === live + 'history/';
-      return '  <url><loc>' + root + u + '</loc>' + (touched ? '<lastmod>' + today + '</lastmod>' : '') +
+      const mod = touched ? today : prevMod[root + u];
+      return '  <url><loc>' + root + u + '</loc>' + (mod ? '<lastmod>' + mod + '</lastmod>' : '') +
         '<changefreq>' + (isLive ? 'monthly' : 'yearly') + '</changefreq><priority>' + (u === '' ? '1.0' : isLive ? '0.8' : '0.5') + '</priority></url>';
     }).join('\n') + '\n</urlset>\n';
   ghPut_(g, token, 'sitemap.xml', xml, 'Sitemap refresh — ' + urls.length + ' pages (' + VERSION + ')');
