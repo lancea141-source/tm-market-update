@@ -37,10 +37,16 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/duchesne-county/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/duchesne-homesite/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/duchesne/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/cma-rates/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/</loc><lastmod>2026-12-14</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-07/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-09/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-10/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-10/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/eagle-mountain/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
