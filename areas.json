@@ -23,6 +23,20 @@
   "status": "live"
  },
  {
+  "slug": "eagle-mountain",
+  "name": "Eagle Mountain",
+  "path": "eagle-mountain/",
+  "county": "Utah",
+  "parent": null,
+  "latestMonth": "2026-09",
+  "months": [
+   "2026-07",
+   "2026-09"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
   "slug": "grantsville",
   "name": "Grantsville",
   "path": "grantsville/",
