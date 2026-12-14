@@ -4,9 +4,25 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/alpine-to-lehi/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/compare/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/cma-rates/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/</loc><lastmod>2026-12-14</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-01/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-01/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-02/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-02/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-03/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-03/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-04/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-04/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-05/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-05/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-06/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-06/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-07/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-07/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-08/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-08/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-09/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/draper/history/2026-10/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
@@ -30,6 +46,8 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/history/2026-07/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/history/2026-07/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/grantsville/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/herriman/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
@@ -195,16 +213,26 @@
   <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/history/2026-07/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/history/2026-07/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/stansbury-park/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/history/2026-07/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/history/2026-07/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/cma-rates/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-city/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/cma-rates/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/</loc><lastmod>2026-12-14</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-07/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-07/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-09/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-09/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-10/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-10/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-11/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://lancea141-source.github.io/tm-market-update/tooele-county/history/2026-11/cma-rates/</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/uintah-acreage/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/uintah-county-acreage/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://lancea141-source.github.io/tm-market-update/uintah-county-homesite/land/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
