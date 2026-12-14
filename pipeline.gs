@@ -298,11 +298,18 @@
  *  v40.0 header-name parsing, Run Log.  v39 month-anchored reports.
  *  (Full v24–v45 notes: see MarketPipeline_v45.0 file / prior versions.)
  * ------------------------------------------------
+ *  v49.0 website data: data.json schemaVersion 2 (period, labels, direction, supply, deal,
+ *        ppsfBySegment, monthly, quality, segmentsByBand, geo, videoUrl) on the live page and every
+ *        history month · areas.json manifest · guards (labels, incomplete runs, backfill never
+ *        touches the live page, no-change runs make no commit, GitHub retry ×3) · parcel GPS
+ *        (Lat/Lon/GeoSource, 📍 Fill Parcel GPS) · month picker on ▶ Run Report for Market ·
+ *        compare page reads areas.json + report branding · comps.csv → private market-data
+ *        repo (OFF until 🔑 Set Market-Data Token).
  * VERSIONING: major/visible features bump the SECOND digit (v46.0 → v47.0);
  * small fixes stay in the THIRD digit (v46.0 → v46.1).
  */
 
-const VERSION = 'v48.2.5';
+const VERSION = 'v49.0';
 
 // ============================================================
 // v46.0 — CONTEXT (bound script OR library). When used as a library,
@@ -389,10 +396,12 @@ const DATA_HEADERS_CANON = ['Sold Date','Entry Date','Sold Price','Status','List
   'Sold Terms','Senior Community','HOA Terms','Community Pool?','Pool','Spa?','Primary Bedroom Floor',
   'Main Floor Bedrooms','Main Floor Full Bathrooms','Main Floor Three-quarter Bathrooms','Main Floor Half Bathrooms',
   'Basement Bedrooms','Basement Full Bathrooms','Basement Kitchen','Front Facing','Withdrawn Date','Garage/Parking',
-  'Short Term Rental','Maintenance Free','No Assigned Parcel #','Sold Agent','Condition Flags'];
+  'Short Term Rental','Maintenance Free','No Assigned Parcel #','Sold Agent','Condition Flags',
+  // v49.0
+  'Expiration Date','ADU Beds','ADU Baths','Lat','Lon','GeoSource'];
 
 const DATE_FIELD_NAMES = ['Sold Date', 'Entry Date', 'Imported', 'Under Contract Date', 'Effective Date Of The Listing Agreement',
-  'Status Change Date', 'Canceled Date', 'Reinstated Date', 'Withdrawn Date'];
+  'Status Change Date', 'Canceled Date', 'Reinstated Date', 'Withdrawn Date', 'Expiration Date'];
 const TEXT_FIELD_NAMES = ['Status', 'MLS#', 'Basement', 'Address', 'City', 'Style', 'Solar?',
   'Tax ID', 'Subdivision', 'Zip', 'County', 'Lot Facts', 'Special Listing Conditions', 'Offer Under 3rd Party Review',
   'Pool?', 'Patios', 'Decks', 'Solar Ownership', 'Office', 'Agent', 'Builder', 'Data Flags',
@@ -401,7 +410,7 @@ const TEXT_FIELD_NAMES = ['Status', 'MLS#', 'Basement', 'Address', 'City', 'Styl
   // v48.1
   'Property Type', 'Elementary School', 'Junior High School', 'Senior High School', 'School District', 'Sold Terms',
   'Senior Community', 'HOA Terms', 'Community Pool?', 'Pool', 'Spa?', 'Primary Bedroom Floor', 'Basement Kitchen',
-  'Front Facing', 'Garage/Parking', 'Short Term Rental', 'Maintenance Free', 'No Assigned Parcel #', 'Sold Agent', 'Condition Flags'];
+  'Front Facing', 'Garage/Parking', 'Short Term Rental', 'Maintenance Free', 'No Assigned Parcel #', 'Sold Agent', 'Condition Flags', 'GeoSource'];
 
 const HEADER_ALIASES = {
   'MLS #': 'MLS#', 'MLS': 'MLS#', 'ML#': 'MLS#',
@@ -486,7 +495,8 @@ function enforceColumnFormats_(sh) {
   const header = sh.getRange(1, 1, 1, width).getValues()[0];
   header.forEach((h, i) => {
     const canon = canonHeader_(h);
-    const fmt = DATE_FIELD_NAMES.indexOf(canon) > -1 ? 'M/d/yyyy'
+    const fmt = (canon === 'Lat' || canon === 'Lon') ? '0.000000'
+      : DATE_FIELD_NAMES.indexOf(canon) > -1 ? 'M/d/yyyy'
       : TEXT_FIELD_NAMES.indexOf(canon) > -1 ? '@'
       : '0.##';
     sh.getRange(2, i + 1, lastRow - 1, 1).setNumberFormat(fmt);
@@ -702,7 +712,9 @@ function onOpen() {
       .addItem('🆕 New Market (copied sheet — one button)', 'menuSetUpNewMarket')
       .addItem('📍 Set Location (one time per sheet)', 'setLocation')
       .addItem('📍 Set/Add Market (multi-city sheets)', 'setOrAddMarketAlert')
-      .addItem('▶ Run Report for Market', 'menuRunReportForMarket')
+      .addItem('▶ Run Report for Market (pick month)', 'menuRunReportForMarket')
+      .addItem('📍 Fill Parcel GPS', 'menuFillParcelGps')
+      .addItem('🔑 Set Market-Data Token (comps.csv)', 'menuSetMarketDataToken')
       .addItem('🔑 Set GitHub Token', 'setGithubToken')
       .addItem('🔑 Test GitHub Token', 'menuTestGithubToken')
       .addItem('🧪 Set Test Publish Folder', 'setTestPublishFolder')
@@ -885,7 +897,7 @@ function onRunEdit(e) {
 const ACTION_FNS_ = { monthlyRun, buildStats, checkMidMonth, generateScript, publishToGitHub, checkSetup,
   runReportForMonth, setVideoLink, publishCompareTool, refreshActiveSnapshot, fixPasteTabFormatting,
   generateCompareScript, setUpNewMarket, diagnoseArchive, setOrAddMarket, runReportForMarket, setChatLink, toggleRawCopy,
-  testGithubToken, toggleAccuracyPublic, toggleDealsPublic, toggleMarketDirection };
+  testGithubToken, toggleAccuracyPublic, toggleDealsPublic, toggleMarketDirection, fillParcelGps, setMarketDataToken };
 
 function runLogged_(key, trigger) {
   const rowIdx = RUN_ACTIONS.findIndex(a => a[1] === key);
@@ -1161,7 +1173,9 @@ function rowFields_(A) {
     commPool: commKnown ? commPool : /pool/i.test(A.s('HOA Amenities')),
     primaryKnown: primary !== '', primaryMain: /1st|main/i.test(primary),
     frontFacing: A.s('Front Facing'), bsmtBeds: A.g('Basement Bedrooms'), bsmtKitchen: A.s('Basement Kitchen') !== '',
-    withdrawn: A.dt('Withdrawn Date'), propertyType: A.s('Property Type')
+    withdrawn: A.dt('Withdrawn Date'), propertyType: A.s('Property Type'),
+    // v49.0
+    lat: A.g('Lat'), lon: A.g('Lon'), geoSource: A.s('GeoSource'), county: A.s('County')
   };
 }
 // v48.1 — model bucket for a row (uses the row's property type; Style text is the fallback)
@@ -1196,7 +1210,9 @@ function scanAll_() {
   });
 
   const solds = [], actives = [], underContract = [], backup = [];
-  const meta = { strayHeaders: 0, flagged: 0, cities: {}, total: 0 };
+  const meta = { strayHeaders: 0, flagged: 0, cities: {}, total: 0, dataThrough: null, excludedByCity: {} };
+  const today_ = new Date();
+  const seeDate_ = d => { if (d && d <= today_ && (!meta.dataThrough || d > meta.dataThrough)) meta.dataThrough = d; };
   for (let i = 1; i < v.length; i++) {
     const row = v[i];
     if (isHeaderLikeRow_(row, mI, sI)) { meta.strayHeaders++; continue; }
@@ -1208,10 +1224,12 @@ function scanAll_() {
     if (city) meta.cities[city] = (meta.cities[city] || 0) + 1;
     const f = buildFields_(row);
     f.status = status;
+    seeDate_(dt(row, 'Sold Date')); seeDate_(f.statusChange); seeDate_(f.entry); seeDate_(f.ucDate);   // v49.0
+    if (status === 'EXCLUDED') meta.excludedByCity[city] = (meta.excludedByCity[city] || 0) + 1;
     f.isNewCon = isNewCon_(f.yb, f.constructionStatus);
     if (status === 'SOLD') {
       const sp = g(row, 'Sold Price');
-      if (!sp) continue;
+      if (!sp) { meta.excludedByCity[city] = (meta.excludedByCity[city] || 0) + 1; continue; }
       f.sp = sp;
       f.date = dt(row, 'Sold Date');
       // v47.1 — blank Sold Concessions on a residential-report row (has Office) = none given
@@ -1448,6 +1466,13 @@ function computeStatsForMonth_(monthKey, isMidMonth, cityFilter) {
   })();
   let accuracy = null;
   if (!isBackfill && !isMidMonth) { try { accuracy = accuracySummary_(); } catch (e) { accuracy = null; } }
+  // v49.0 — extra website-data stats (adds fields only)
+  let x49 = null;
+  try {
+    x49 = computeExtras49_({ solds, actives, last12, last3, anchorEnd, monthKey, raw, cityFilter, isMidMonth });
+    const cnt = {}; solds.concat(actives).forEach(r => { if (r.county) cnt[r.county] = (cnt[r.county] || 0) + 1; });
+    x49.county = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || null;
+  } catch (e) { Logger.log('v49 extras: ' + e); }
 
   return {
     isMidMonth: !!isMidMonth, isBackfill,
@@ -1481,7 +1506,8 @@ function computeStatsForMonth_(monthKey, isMidMonth, cityFilter) {
     attSales12: last12.filter(r => r.isTH).length, mfgSales12: last12.filter(r => r.isMfg).length,
     sample3: sampleTag_(last3.length), sample30: sampleTag_(last30.length),
     pm: pmModel, cm: cmModel, cmTH: cmTHModel, cmMFG: cmMFGModel,
-    modelFallback: { pm: pmFellBack, cm: cmFellBack, cmTH: cmTHFellBack, cmMFG: cmMFGFellBack }
+    modelFallback: { pm: pmFellBack, cm: cmFellBack, cmTH: cmTHFellBack, cmMFG: cmMFGFellBack },
+    x49
   };
 }
 function computeStats_(monthKey, cityFilter) { return computeStatsForMonth_(monthKey || detectFinalizedMonthKey_(), false, cityFilter); }
@@ -1542,6 +1568,7 @@ function rebuildAll_() {
 }
 
 function buildStats() {
+  const t0 = Date.now();
   const ing = ingest_();
   // v48.1 — say so when open listings on file were not in this paste (Import & Build never relabels them)
   let staleNote = '';
@@ -1551,15 +1578,18 @@ function buildStats() {
       if (st.length) staleNote = ' · ⚠️ ' + st.length + ' open listing(s) on file were NOT in this paste — if it was a full current export, run 🧹 Refresh Active Snapshot (or 🚀 Monthly Run, which does it) before publishing';
     } catch (e) {}
   }
+  const geo = geoStep_(t0, 150000);   // v49.0
   const b = rebuildAll_();
   const e = b.est;
   return (ing ? importSummary_(ing) : 'rebuilt from existing data') + ' · report month: ' + b.s.reportMonth +
-    (e ? ' · 🎯 ' + e.tracked + ' tracked (' + e.added + ' new, ' + e.updated + ' updated, ' + e.closed + ' closed)' : '') + staleNote;
+    (e ? ' · 🎯 ' + e.tracked + ' tracked (' + e.added + ' new, ' + e.updated + ' updated, ' + e.closed + ' closed)' : '') + staleNote + ' · ' + geo;
 }
 
 // 🚀 One tap. No dialogs anywhere in this path → safe from the iPhone app.
 function monthlyRun() {
   const out = [];
+  const t0 = Date.now();
+  GH_STATS_ = { put: 0, same: 0, retried: 0 };
   const ing = ingest_();
   out.push(ing ? 'Import: ' + importSummary_(ing) : 'Import: Paste tab empty — used existing data');
   if (ing && ing.activesInPaste >= 5) {
@@ -1570,6 +1600,7 @@ function monthlyRun() {
       out.push('Refresh SKIPPED — paste had ' + ing.activesInPaste + ' actives vs ' + ing.activesBefore + ' on file (looks partial)');
     }
   }
+  out.push(geoStep_(t0, 60000));   // v49.0
   const b = rebuildAll_();
   const s = b.s;
   const chk = prePublishChecks_(s, scanAll_());
@@ -1582,7 +1613,14 @@ function monthlyRun() {
   out.push('Published: ' + res);
   out.push('Index ' + s.index + ' · ' + (s.moi ? s.moi.toFixed(1) : '—') + ' mo supply (' + s.moiPace + '-mo pace) · ' + s.activeCount + ' actives · ' + s.sales30 + ' sold');
   if (chk.warnings.length) out.push('⚠️ ' + chk.warnings.join(' | '));
+  out.push('GitHub: ' + GH_STATS_.put + ' written, ' + GH_STATS_.same + ' unchanged' + (GH_STATS_.retried ? ', ' + GH_STATS_.retried + ' retries' : ''));
   return out.join(' ▸ ');
+}
+// v49.0 — parcel GPS inside Import & Build / Monthly Run, only while there is time left
+function geoStep_(t0, maxMs) {
+  const left = 300000 - (Date.now() - t0) - 120000;   // keep 2 minutes for the build + publish
+  if (left < 20000) return '📍 GPS skipped (import used the time) — run 📍 Fill Parcel GPS';
+  try { return geoFill_(Math.min(maxMs, left)); } catch (e) { return '📍 GPS: ' + e.message; }
 }
 
 // v46.0 — PRE-PUBLISH CHECKS for the LIVE month. Blockers stop publishing.
@@ -2331,27 +2369,8 @@ function setTestPublishFolder() {
 }
 
 // Legacy one-shot publish of the current finalized month (kept for menus/old habits).
-function publishToGitHub() {
-  const g = CONFIG.github;
-  const token = ghToken_();
-  requireLocation_();
-  const s = computeStats_();
-  enforcePrePublish_(s);
-  ensureLiveMonthArchived_(g, token, s.reportMonthKey);
-  ghPut_(g, token, g.path, buildHtml_(s, false), CONFIG.farmShort + ' Market Update ' + s.reportMonth + ' (' + VERSION + ')');
-  if (s.cm && s.cm.ok) {
-    ghPut_(g, token, g.path.replace(/index\.html$/, 'cma-rates/index.html'), buildCmaHtml_(s),
-      CONFIG.farmShort + ' CMA adjustment table ' + s.reportMonth + ' (' + VERSION + ')');
-  }
-  ghPut_(g, token, g.path.replace(/index\.html$/, 'data.json'), JSON.stringify(buildCompareData_(s)),
-    CONFIG.farmShort + ' data snapshot ' + s.reportMonth + ' (' + VERSION + ')');
-  const live = `https://${g.owner}.github.io/${g.repo}/${g.path.replace(/index\.html$/, '')}`;
-  registerPublish_(s, live, 'Market update run — ' + s.reportMonth);
-  try { saveMonthlySnapshot_(g, token, s); } catch (e) { Logger.log('Monthly snapshot failed (publish succeeded): ' + e.message); }
-  recordPublishState_(s);
-  if (!pathPrefix_()) { try { pushRateHistory_(s); } catch (e) { Logger.log('Rate history → Registry: ' + e.message); } }   // v48.1
-  if (!pathPrefix_()) { try { refreshSitemap_(g, token); } catch (e) { Logger.log('Sitemap: ' + e.message); } }   // v48.2.5
-  return live + ' (' + s.reportMonth + ')';
+function publishToGitHub() {   // v49.0 — legacy button now runs the same guarded publish as 🗓 for the live month
+  return publishMonthReport_(detectFinalizedMonthKey_(), 'manual');
 }
 
 function registerPublish_(s, publishedUrl, notes, pipeline) {
@@ -2386,13 +2405,16 @@ function buildCompareData_(s) {
       walk: s.cm.walk, gar: s.cm.gar, acre: s.cm.acre, age: s.cm.age,
       fb: s.cm.fb, tq: s.cm.tq, hb: s.cm.hb, bathSizeCorr: s.cm.bathSizeCorr, bathGarCorr: s.cm.bathGarCorr
     } : null,
-    pm: (s.pm && s.pm.ok) ? { ag: s.pm.ag, up: s.pm.up, fin: s.pm.fin, unf: s.pm.unf, intercept: s.pm.intercept, r2: s.pm.r2, medErr: s.pm.medErr, cvErr: s.pm.cvErr } : null
+    pm: (s.pm && s.pm.ok) ? { ag: s.pm.ag, up: s.pm.up, fin: s.pm.fin, unf: s.pm.unf, intercept: s.pm.intercept, r2: s.pm.r2, medErr: s.pm.medErr, cvErr: s.pm.cvErr } : null,
+    ...data49_(s)   // v49.0 — schemaVersion 2 blocks (added after the v48 keys, which stay as they were)
   };
 }
 
 function publishCompareTool() {
   const g = CONFIG.github;
-  ghPut_(g, ghToken_(), pathPrefix_() + 'compare/index.html', buildCompareHtml_(), 'Cross-market compare tool (' + VERSION + ')');
+  const token = ghToken_();
+  ghPut_(g, token, pathPrefix_() + 'compare/index.html', buildCompareHtml_(), 'Cross-market compare tool (' + VERSION + ')');
+  try { updateAreas_(g, token, [{ slug: 'compare', name: 'Market Comparison', path: 'compare/', status: 'tool' }]); } catch (e) { Logger.log('areas.json: ' + e.message); }
   const live = `https://${g.owner}.github.io/${g.repo}/${pathPrefix_()}compare/`;
   Logger.log('✅ Compare tool published: ' + live);
   return live;
@@ -2413,7 +2435,7 @@ const COMPARE_LOCATIONS = [
 function fetchCompareData_() {
   const base = `https://${CONFIG.github.owner}.github.io/${CONFIG.github.repo}/`;
   const found = [];
-  COMPARE_LOCATIONS.forEach(loc => {
+  compareLocations_().forEach(loc => {   // v49.0 — every live market in areas.json
     try {
       const res = UrlFetchApp.fetch(base + loc.path + 'data.json', { muteHttpExceptions: true });
       if (res.getResponseCode() !== 200) return;
@@ -2488,7 +2510,8 @@ function generateCompareScriptWithAlert() {
 
 function buildCompareHtml_() {
   const b = CONFIG.brand;
-  const locs = JSON.stringify(COMPARE_LOCATIONS);
+  const locs = JSON.stringify(COMPARE_LOCATIONS);   // fallback only — the page reads ../areas.json first (v49.0)
+  const logo = getLogoDataUri_() || LOGO_PUBLIC_URL_;
   return `<!DOCTYPE html><html><head>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Market Comparison | ${CONFIG.agentName}</title>
@@ -2523,9 +2546,10 @@ function buildCompareHtml_() {
     .stamp{font-size:.9em;opacity:.75;margin-top:8px;display:block}
   </style></head><body><div class="wrap">
   <header>
-    <img src="https://drive.google.com/uc?id=${CONFIG.logoFileId}" alt="${CONFIG.agentBrand}">
+    <img src="${logo}" alt="${CONFIG.agentBrand}">
     <h1>Market Comparison</h1>
-    <div class="updated">Live from each market's latest published data · refreshes on every visit</div>
+    <div class="updated">Every market ${CONFIG.agentBrand} tracks, side by side · live from each market's latest report</div>
+    <div class="updated" style="font-style:normal;opacity:.8">${buildStamp_()}</div>
   </header>
   ${contactTopHtml_()}
   <div id="content" class="loading">Loading markets…</div>
@@ -2569,14 +2593,19 @@ function buildCompareHtml_() {
     ['Model fit', d => d.cm ? 'R² ' + d.cm.r2.toFixed(2) + ' · n=' + d.cm.n : '—']
   ];
   function buildTable(rows, found) {
-    let html = '<table><tr><th class="metric">Metric</th>' + found.map(d => '<th>' + d.label + '</th>').join('') + '</tr>';
+    let html = '<table><tr><th class="metric">Metric</th>' + found.map(d => '<th><a style="color:var(--cream)" href="../' + (d.path || '') + '">' + d.label + '</a></th>').join('') + '</tr>';
     rows.forEach(function(row) { html += '<tr><td class="metric-label">' + row[0] + '</td>' + found.map(d => '<td>' + row[1](d) + '</td>').join('') + '</tr>'; });
     return html + '</table>';
   }
   async function loadAll() {
+    try {
+      const r = await fetch('../areas.json', { cache: 'no-store' });
+      if (r.ok) { const a = (await r.json()).filter(x => x.status === 'live').map(x => ({ path: x.path, label: x.name, href: '../' + x.path }));
+        if (a.length) { LOCATIONS.length = 0; a.forEach(x => LOCATIONS.push(x)); } }
+    } catch (e) {}
     const all = await Promise.all(LOCATIONS.map(async loc => {
       try { const res = await fetch('../' + loc.path + 'data.json', { cache: 'no-store' }); if (!res.ok) return null;
-        return Object.assign({ label: loc.label }, await res.json()); } catch (e) { return null; }
+        return Object.assign({ label: loc.label, path: loc.path }, await res.json()); } catch (e) { return null; }
     }));
     const found = all.filter(Boolean);
     const missing = LOCATIONS.filter((loc, i) => !all[i]).map(l => l.label);
@@ -2593,22 +2622,27 @@ function buildCompareHtml_() {
   </body></html>`;
 }
 
-function ghPut_(g, token, path, content, msg) {
+// v49.0 — skips the commit when nothing but timestamps changed; retries connection blips ×3.
+// opt.noOverwrite: leave an existing file alone (incomplete runs). Returns 'put' | 'same' | 'kept'.
+function ghPut_(g, token, path, content, msg, opt) {
+  opt = opt || {};
   const url = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${path}`;
   const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
-  let sha = null;
-  const probe = UrlFetchApp.fetch(url + '?ref=' + g.branch, { headers, muteHttpExceptions: true });
-  if (probe.getResponseCode() === 200) sha = JSON.parse(probe.getContentText()).sha;
-  const payload = { message: msg, content: Utilities.base64Encode(content, Utilities.Charset.UTF_8), branch: g.branch };
-  if (sha) payload.sha = sha;
-  const res = UrlFetchApp.fetch(url, { method: 'put', headers, contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true });
-  const code = res.getResponseCode();
-  if (code !== 200 && code !== 201) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const cur = ghGetFile_(g, token, path);
+    if (cur && opt.noOverwrite) { GH_STATS_.same++; return 'kept'; }
+    if (cur && cur.text != null && normForCompare_(cur.text) === normForCompare_(content)) { GH_STATS_.same++; return 'same'; }
+    const payload = { message: msg, content: Utilities.base64Encode(content, Utilities.Charset.UTF_8), branch: g.branch };
+    if (cur) payload.sha = cur.sha;
+    const res = ghFetch_(url, { method: 'put', headers, contentType: 'application/json', payload: JSON.stringify(payload) });
+    const code = res.getResponseCode();
+    if (code === 200 || code === 201) { GH_STATS_.put++; return 'put'; }
+    if ((code === 409 || code === 422) && attempt === 0) { Utilities.sleep(1500); continue; }   // file changed underneath — re-read once
     // v48.0 — plain-language fix + ✗ logged to the registry's 🔑 Token Status
     let why = '';
     if (code === 401) why = 'GitHub token rejected (401) — it expired or was mistyped. Make a new fine-grained token (Contents: Read and write) → 🔑 Set GitHub Token.';
     else if (code === 403 || code === 404) why = 'Token can\'t write to ' + g.repo + ' (' + code + ') — edit the token on GitHub: Repository access (All, or ' + g.repo + ') + Contents: Read and write.';
-    if (why) { try { const t = tokenInfo_(); t.store.setProperty('GITHUB_TOKEN_LAST', '✗ ' + code + ' on publish · ' + Utilities.formatDate(new Date(), tz_(), 'MMM d, yyyy')); recordTokenStatus_(t, '✗ ' + code + ' on publish'); } catch (e) {} }
+    if (why && g.repo === CONFIG.github.repo) { try { const t = tokenInfo_(); t.store.setProperty('GITHUB_TOKEN_LAST', '✗ ' + code + ' on publish · ' + Utilities.formatDate(new Date(), tz_(), 'MMM d, yyyy')); recordTokenStatus_(t, '✗ ' + code + ' on publish'); } catch (e) {} }
     throw new Error((why ? why + ' ' : '') + 'GitHub publish failed (' + code + ') for ' + path + ': ' + res.getContentText().slice(0, 200));
   }
 }
@@ -2629,54 +2663,69 @@ function saveMonthlySnapshot_(g, token, s) {
 function runReportForMonth() {
   const ui = ui_();
   if (!ui) throw new Error('🗓 Run Report for Month uses a dialog — run it from a computer, or use 🚀 Monthly Run on phone.');
-  const months = availableMonths_();
-  if (!months.length) { ui.alert('No sold data found — paste an export and run 1. Import & Build first.'); return 'no data'; }
-  const desc = months.slice().reverse();
-  const list = desc.map((k, i) => (i + 1) + ' — ' + monthLabel_(k) + (i === 0 && k === detectFinalizedMonthKey_() ? '  ← LIVE month' : '')).join('\n');
-  const r = ui.prompt('🗓 Run Report for Month',
-    'Type a number — or several separated by commas (e.g. 1 or 3,4,5) — to publish those months:\n\n' + list, ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return 'cancelled';
-  const nums = r.getResponseText().split(',').map(x => parseInt(x.trim(), 10)).filter(n => n >= 1 && n <= desc.length);
-  if (!nums.length) { ui.alert('Not a valid number.'); return 'cancelled'; }
-  const monthKeys = Array.from(new Set(nums.map(n => desc[n - 1]))).sort();
+  const monthKeys = pickMonths_(ui, '🗓 Run Report for Month', 'Type a number — or several separated by commas (e.g. 1 or 3,4,5) — to publish those months:');
+  if (!monthKeys) return 'cancelled';
+  GH_STATS_ = { put: 0, same: 0, retried: 0 };
   const results = monthKeys.map(mk => {
     try { return publishMonthReport_(mk, 'manual'); } catch (e) { return monthLabel_(mk) + ' — ❌ ' + e.message; }
   });
-  ui.alert('🗓 Done:\n\n' + results.join('\n'));
-  return monthKeys.length + ' month(s): ' + results.join(' | ');
+  const gh = ' · GitHub: ' + GH_STATS_.put + ' written, ' + GH_STATS_.same + ' unchanged' + (GH_STATS_.retried ? ', ' + GH_STATS_.retried + ' retries' : '');
+  ui.alert('🗓 Done:\n\n' + results.join('\n') + '\n' + gh);
+  return monthKeys.length + ' month(s): ' + results.join(' | ') + gh;
 }
 
-// mode: 'manual' | 'monthly-run'. sPre: precomputed stats for that month (optional).
-function publishMonthReport_(monthKey, mode, sPre) {
+// mode: 'manual' | 'monthly-run' | 'market'. sPre: precomputed stats for that month (optional).
+// market: a 🏙️ Markets row (CONFIG already switched by applyMarket_) — null for the sheet's own market.
+// v49.0 guards: labels must match their numbers · an INCOMPLETE month never overwrites the live page or an
+// existing history month · an earlier month (backfill) writes ONLY history/YYYY-MM/ · unchanged files are not committed.
+function publishMonthReport_(monthKey, mode, sPre, market) {
   const g = CONFIG.github;
   const token = ghToken_();
-  requireLocation_();
-  const s = (sPre && sPre.reportMonthKey === monthKey) ? sPre : computeStats_(monthKey);
-  const isLive = monthKey === detectFinalizedMonthKey_();
-  if (isLive && mode !== 'monthly-run') enforcePrePublish_(s);   // monthly-run already checked
-  const tag = isLive ? '' : ' backfill';
+  if (!market) requireLocation_();
+  else if (!g.path) throw new Error('Market "' + market.name + '" has no GitHub Path in 🏙️ Markets.');
+  const s = (sPre && sPre.reportMonthKey === monthKey) ? sPre : computeStats_(monthKey, market ? market.cities : undefined);
+  const bad = labelGuard_(s);
+  if (bad.length) throw new Error('🛑 Not published — ' + bad.join(' | '));
+  const data = buildCompareData_(s);
+  const complete = data.quality.complete;
+  const liveKey = currentLiveMonthKey_(g, token);
+  const isLive = complete && (liveKey ? monthKey >= liveKey : monthKey === detectFinalizedMonthKey_());
+  if (isLive && mode === 'manual' && !market) enforcePrePublish_(s);   // monthly-run already checked
+  const tag = isLive ? '' : complete ? ' backfill' : ' incomplete';
+  const keep = complete ? {} : { noOverwrite: true };
   const base = g.path.replace(/index\.html$/, '');
   const histDir = base + 'history/' + monthKey;
-  if (isLive) ensureLiveMonthArchived_(g, token, monthKey);
-  ghPut_(g, token, histDir + '/index.html', buildHtml_(s, true), CONFIG.farmShort + ' snapshot ' + s.reportMonth + ' (' + VERSION + tag + ')');
-  ghPut_(g, token, histDir + '/data.json', JSON.stringify(buildCompareData_(s)), CONFIG.farmShort + ' snapshot data ' + s.reportMonth + ' (' + VERSION + tag + ')');
-  if (s.cm && s.cm.ok) ghPut_(g, token, histDir + '/cma-rates/index.html', buildCmaHtml_(s), CONFIG.farmShort + ' CMA snapshot ' + s.reportMonth + ' (' + VERSION + tag + ')');
-  rebuildHistoryIndex_(g, token, base);
+  if (isLive) ensureLiveMonthArchived_(g, token, monthKey, market ? market.cities : undefined);
+  const json = JSON.stringify(data);
+  ghPut_(g, token, histDir + '/index.html', buildHtml_(s, true), CONFIG.farmShort + ' snapshot ' + s.reportMonth + ' (' + VERSION + tag + ')', keep);
+  ghPut_(g, token, histDir + '/data.json', json, CONFIG.farmShort + ' snapshot data ' + s.reportMonth + ' (' + VERSION + tag + ')', keep);
+  if (s.cm && s.cm.ok) ghPut_(g, token, histDir + '/cma-rates/index.html', buildCmaHtml_(s), CONFIG.farmShort + ' CMA snapshot ' + s.reportMonth + ' (' + VERSION + tag + ')', keep);
+  const months = rebuildHistoryIndex_(g, token, base);
   let note = '';
   if (isLive) {
     ghPut_(g, token, g.path, buildHtml_(s, false), CONFIG.farmShort + ' Market Update ' + s.reportMonth + ' (' + VERSION + ')');
-    ghPut_(g, token, g.path.replace(/index\.html$/, 'data.json'), JSON.stringify(buildCompareData_(s)), CONFIG.farmShort + ' data snapshot ' + s.reportMonth + ' (' + VERSION + ')');
-    if (s.cm && s.cm.ok) ghPut_(g, token, g.path.replace(/index\.html$/, 'cma-rates/index.html'), buildCmaHtml_(s), CONFIG.farmShort + ' CMA adjustment table ' + s.reportMonth + ' (' + VERSION + ')');
-    try { saveStatsCache_(s); } catch (e) { Logger.log('Cache: ' + e.message); }
-    if (mode !== 'monthly-run') { try { buildDashboard_(s, 'Dashboard'); } catch (e) {} }
-    recordPublishState_(s);
-    if (!pathPrefix_()) { try { pushRateHistory_(s); } catch (e) { Logger.log('Rate history → Registry: ' + e.message); } }   // v48.1
+    ghPut_(g, token, base + 'data.json', json, CONFIG.farmShort + ' data snapshot ' + s.reportMonth + ' (' + VERSION + ')');
+    if (s.cm && s.cm.ok) ghPut_(g, token, base + 'cma-rates/index.html', buildCmaHtml_(s), CONFIG.farmShort + ' CMA adjustment table ' + s.reportMonth + ' (' + VERSION + ')');
+    if (!market) {
+      try { saveStatsCache_(s); } catch (e) { Logger.log('Cache: ' + e.message); }
+      if (mode !== 'monthly-run') { try { buildDashboard_(s, 'Dashboard'); } catch (e) {} }
+      recordPublishState_(s);
+      if (!pathPrefix_()) { try { pushRateHistory_(s); } catch (e) { Logger.log('Rate history → Registry: ' + e.message); } }   // v48.1
+    } else {
+      try { const est = updateListingEstimates_(market); note += ' · 🎯 ' + est.tracked + ' listings tracked'; } catch (e) {}
+    }
     if (!pathPrefix_()) { try { const n = refreshSitemap_(g, token); if (n) note += ' · sitemap ' + n + ' pages'; } catch (e) { Logger.log('Sitemap: ' + e.message); } }   // v48.2.5
+    try { const c = writeCompsCsv_(areaSlug_(base), market ? market.cities : (locationObj_().cities || null)); if (c) note += ' · ' + c; } catch (e) { note += ' · ⚠️ comps.csv: ' + e.message; }
     note = ' + LIVE page' + note;
-  }
+  } else if (!complete) note = ' · ⚠️ INCOMPLETE (data ends ' + (data.dataThrough || '?') + ') — history only, existing pages kept';
+  try { note += ' · ' + updateAreas_(g, token, [areaEntry_(s, pathPrefix_() ? base.slice(pathPrefix_().length) : base, isLive ? monthKey : (liveKey || monthKey), months)]); }
+  catch (e) { note += ' · ⚠️ areas.json: ' + e.message; }
   const live = `https://${g.owner}.github.io/${g.repo}/${base}`;
-  registerPublish_(s, isLive ? live : live + 'history/' + monthKey + '/', (isLive ? 'Live publish — ' : 'Backfill — ') + s.reportMonth + ' (' + mode + ')');
-  return s.reportMonth + ' → history/' + monthKey + '/' + note + (isLive ? ' · ' + live : '');
+  registerPublish_(s, isLive ? live : live + 'history/' + monthKey + '/', (isLive ? 'Live publish — ' : 'Backfill — ') + s.reportMonth + ' (' + mode + (market ? ' · ' + market.name : '') + ')',
+    market ? 'Market Update (multi-market)' : undefined);
+  const fb = s.modelFallback || {};
+  if (market && (fb.cm || fb.pm || fb.cmTH || fb.cmMFG)) note += ' · CMA used the full combined pool (labeled on the page)';
+  return (market ? market.name + ' ' : '') + s.reportMonth + ' → history/' + monthKey + '/' + note + (isLive ? ' · ' + live : '');
 }
 
 // v45.0 — archive whichever month is live before overwriting it.
@@ -2697,7 +2746,7 @@ function currentLiveMonthKey_(g, token) {
     return json.reportMonthKey || monthLabelToKey_(json.reportMonth);
   } catch (e) { Logger.log('currentLiveMonthKey_ failed: ' + e.message); return null; }
 }
-function ensureLiveMonthArchived_(g, token, newMonthKey) {
+function ensureLiveMonthArchived_(g, token, newMonthKey, cities) {
   try {
     const liveKey = currentLiveMonthKey_(g, token);
     if (!liveKey || liveKey === newMonthKey) return;
@@ -2705,7 +2754,7 @@ function ensureLiveMonthArchived_(g, token, newMonthKey) {
     const probeUrl = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${base}history/${liveKey}/index.html?ref=${g.branch}`;
     const probe = UrlFetchApp.fetch(probeUrl, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, muteHttpExceptions: true });
     if (probe.getResponseCode() === 200) return;
-    saveMonthlySnapshot_(g, token, computeStats_(liveKey));
+    saveMonthlySnapshot_(g, token, computeStats_(liveKey, cities));   // v49.0: a market archives its own cities
   } catch (e) { Logger.log('ensureLiveMonthArchived_ failed (non-blocking): ' + e.message); }
 }
 
@@ -2783,6 +2832,7 @@ function rebuildHistoryIndex_(g, token, base) {
   <footer><a href="../" style="color:var(--terra)">← Back to current report</a> · Equal Housing Opportunity<span class="stamp">${buildStamp_()}</span></footer>
   </div>${contactStickyHtml_()}</body></html>`;
   ghPut_(g, token, base + 'history/index.html', html, CONFIG.farmShort + ' history index (' + VERSION + ')');
+  return months;
 }
 
 // ============================================================
@@ -2870,7 +2920,7 @@ function ingest_() {
   const mapHeader_ = hdr => {
     pCanon = hdr.map(h => canonHeader_(String(h)));
     pRaw = hdr.map(h => String(h).replace(/\u00A0/g, ' ').trim().toLowerCase());
-    colMap = dCanon.map(c => (c === 'Imported' || c === 'Data Flags' || c === 'Builder' || c === 'Builder Source' || c === 'Condition Flags') ? -1 : pI(c));
+    colMap = dCanon.map(c => (c === 'Imported' || c === 'Data Flags' || c === 'Builder' || c === 'Builder Source' || c === 'Condition Flags' || c === 'Lat' || c === 'Lon' || c === 'GeoSource') ? -1 : pI(c));
     ownerI = pRaw.indexOf('owner'); remarksI = pRaw.indexOf('public remarks');
     interiorI = pRaw.indexOf('interior features');
     pMlsI = pI('MLS#'); pCityI = pI('City'); pStatusI = pI('Status');
@@ -2901,6 +2951,11 @@ function ingest_() {
       rows.push(target);
       rowByMls[id] = rows.length - 1;
       added++;
+    }
+    if (prev) {   // v49.0 — new Tax ID / address → look the parcel up again
+      const tI = dI('Tax ID'), aI = dI('Address'), gI = dI('GeoSource'), ptI = pI('Tax ID'), paI = pI('Address');
+      if (gI > -1 && ((tI > -1 && ptI > -1 && String(row[ptI]).trim() && String(row[ptI]).trim() !== String(target[tI]).trim()) ||
+          (aI > -1 && paI > -1 && String(row[paI]).trim() && String(row[paI]).trim() !== String(target[aI]).trim()))) target[gI] = '';
     }
     for (let j = 0; j < dCanon.length; j++) {
       if (colMap[j] < 0) continue;
@@ -5842,24 +5897,19 @@ function runReportForMarket() {
     if (!idx || idx < 1 || idx > markets.length) { ui.alert('Not a valid number.'); return 'cancelled'; }
     market = markets[idx - 1];
   }
-  const token = ghToken_();
-  CONFIG.farmName = market.name; CONFIG.farmShort = market.name; CONFIG.scopeNote = market.scopeNote;
-  CONFIG.areaLine = 'all of ' + market.name; CONFIG.numbersLine = "Here's " + market.name + ' in numbers.';
-  CONFIG.agentTagline = 'Data-driven real estate in ' + market.name; CONFIG.github.path = pathPrefix_() + market.githubPath;
-  const s = computeStats_(null, market.cities);
-  const g = CONFIG.github;
-  ensureLiveMonthArchived_(g, token, s.reportMonthKey);
-  ghPut_(g, token, g.path, buildHtml_(s, false), market.name + ' Market Update ' + s.reportMonth + ' (' + VERSION + ')');
-  if (s.cm && s.cm.ok) ghPut_(g, token, g.path.replace(/index\.html$/, 'cma-rates/index.html'), buildCmaHtml_(s), market.name + ' CMA table ' + s.reportMonth + ' (' + VERSION + ')');
-  ghPut_(g, token, g.path.replace(/index\.html$/, 'data.json'), JSON.stringify(buildCompareData_(s)), market.name + ' data snapshot (' + VERSION + ')');
-  try { saveMonthlySnapshot_(g, token, s); } catch (e) { Logger.log('Market snapshot: ' + e.message); }
-  let estSummary = '';
-  try { const est = updateListingEstimates_(market); estSummary = ' · 🎯 ' + est.tracked + ' listings tracked'; } catch (e) {}
-  const live = `https://${g.owner}.github.io/${g.repo}/${g.path.replace(/index\.html$/, '')}`;
-  registerPublish_(s, live, 'Run Report for Market — ' + market.name + ' — ' + s.reportMonth, 'Market Update (multi-market)');
-  const fb = s.modelFallback || {};
-  alertIfDesktop_('✅ Published ' + market.name + ':\n' + live + estSummary + ((fb.cm || fb.pm || fb.cmTH || fb.cmMFG) ? '\n⚠️ CMA/Pricing used the full combined pool (labeled on the page).' : ''));
-  return market.name + ' published → ' + live + estSummary;
+  // v49.0 — month picker (blank = the live month). Earlier months are backfills: history only.
+  const monthKeys = ui ? pickMonths_(ui, '🗓 ' + market.name + ' — which month(s)?',
+    'Leave BLANK for the live month — or type numbers separated by commas (e.g. 3,4,5) to backfill. About 4–5 months per run (6-minute limit).')
+    : [detectFinalizedMonthKey_()];
+  if (!monthKeys) return 'cancelled';
+  applyMarket_(market);
+  GH_STATS_ = { put: 0, same: 0, retried: 0 };
+  const results = monthKeys.map(mk => {
+    try { return publishMonthReport_(mk, 'market', null, market); } catch (e) { return market.name + ' ' + monthLabel_(mk) + ' — ❌ ' + e.message; }
+  });
+  const gh = 'GitHub: ' + GH_STATS_.put + ' written, ' + GH_STATS_.same + ' unchanged' + (GH_STATS_.retried ? ', ' + GH_STATS_.retried + ' retries' : '');
+  alertIfDesktop_('▶ ' + market.name + ':\n\n' + results.join('\n') + '\n\n' + gh);
+  return results.join(' | ') + ' · ' + gh;
 }
 
 // ============================================================
@@ -6050,6 +6100,520 @@ function ensureV46Migration_() { // (name kept; migrates to the current VERSION)
   const msg = log.join(' · ') || 'nothing to migrate';
   logRun_(VERSION + ' migration', msg, 'auto');
   return msg;
+}
+
+// ============================================================
+// v49.0 — WEBSITE DATA (data.json schema 2), areas.json, GUARDS, PARCEL GPS,
+// MONTH PICKER FOR ▶ Run Report for Market, comps.csv (private repo, off until set up).
+// Spec: lwl-handoffs/specs/pipeline-v49-data.md v1.1. Rules: data.json only ADDS fields.
+// ============================================================
+
+// ---------- index bands (same numbers idxLabel_ uses — read here, never changed) ----------
+const INDEX_BANDS_ = { buyers: 35, leaningBuyers: 45, balancedMax: 55, leaningSellers: 65 };
+const DEFAULT_PRICE_BANDS_ = [0, 500000, 750000, 1000000];
+const MARKET_PRICE_BANDS_ = { 'traverse mountain': [0, 600000, 800000, 1100000] };
+function priceBands_() {
+  try {
+    const p = props_().getProperty('PRICE_BANDS');
+    if (p) { const a = JSON.parse(p); if (Array.isArray(a) && a.length >= 2) return a.map(Number); }
+  } catch (e) {}
+  return MARKET_PRICE_BANDS_[String(CONFIG.farmName).toLowerCase()] || DEFAULT_PRICE_BANDS_;
+}
+function bandLabel_(bands, i) {
+  const k = v => v >= 1000000 ? (Math.round(v / 100000) / 10).toString().replace(/\.0$/, '') + 'm' : Math.round(v / 1000) + 'k';
+  return i === bands.length - 1 ? k(bands[i]) + '+' : (bands[i] === 0 ? '0' : k(bands[i])) + '-' + k(bands[i + 1]);
+}
+function bandIndex_(bands, price) {
+  if (price == null || !(price > 0)) return -1;
+  let idx = 0;
+  for (let i = 0; i < bands.length; i++) if (price >= bands[i]) idx = i;
+  return idx;
+}
+const STYLE49_ = { SFH: 'single-family', TOWN: 'townhome', CONDO: 'condo', TWIN: 'twin-home', MFG: 'manufactured', CABIN: 'cabin' };
+function style49_(r) { return STYLE49_[r.ptype] || 'single-family'; }
+function round1_(v) { return v == null || isNaN(v) ? null : Math.round(v * 10) / 10; }
+function round0_(v) { return v == null || isNaN(v) ? null : Math.round(v); }
+function ymd_(d) { return d ? Utilities.formatDate(d, tz_(), 'yyyy-MM-dd') : null; }
+
+// Extra stats for data.json v2 — called from computeStatsForMonth_ (adds fields, changes nothing else)
+function computeExtras49_(c) {
+  const { solds, actives, last12, last3, anchorEnd, monthKey, raw, cityFilter, isMidMonth } = c;
+  const ppsfOf = rs => median_(rs.filter(r => r.sqft).map(r => r.sp / r.sqft));
+  const inMarket = r => !cityFilter || !cityFilter.length || cityFilter.some(x => String(r.city || '').toLowerCase() === String(x).toLowerCase());
+
+  // monthly counts (12 months), resale vs new construction
+  const by = {};
+  last12.forEach(r => { const k = monthKeyOf_(r.date); const o = by[k] = by[k] || { month: k, n: 0, resale: 0, newConstruction: 0 }; o.n++; if (r.isNewCon) o.newConstruction++; else o.resale++; });
+  const monthly = Object.keys(by).sort().map(k => by[k]);
+
+  // price-band segments (Option B): type × style × band; MOI on a trailing 6-month band pace
+  const bands = priceBands_();
+  const six = new Date(anchorEnd); six.setMonth(six.getMonth() - 6);
+  const last6 = solds.filter(r => r.date && r.date >= six && r.date < anchorEnd);
+  const seg = {};
+  const key = (type, style, b) => type + '|' + style + '|' + b;
+  const get = (type, style, b) => seg[key(type, style, b)] = seg[key(type, style, b)] || { type, style, band: bandLabel_(bands, b), bi: b, sold: [], sold6: 0, active: 0 };
+  last12.forEach(r => { const b = bandIndex_(bands, r.sp); if (b < 0) return; get(r.isNewCon ? 'new-construction' : 'resale', style49_(r), b).sold.push(r); });
+  last6.forEach(r => { const b = bandIndex_(bands, r.sp); if (b < 0) return; get(r.isNewCon ? 'new-construction' : 'resale', style49_(r), b).sold6++; });
+  actives.forEach(r => { const b = bandIndex_(bands, r.lp); if (b < 0) return; get(isNewCon_(r.yb, r.constructionStatus) ? 'new-construction' : 'resale', style49_(r), b).active++; });
+  const typeOrder = { 'resale': 0, 'new-construction': 1 };
+  const segmentsByBand = Object.keys(seg).map(k => seg[k]).map(x => {
+    const n = x.sold.length, pace = x.sold6 / 6;
+    return { type: x.type, style: x.style, band: x.band, sold12: n, medPrice: round0_(median_(x.sold.map(r => r.sp))),
+      ppsf: round0_(ppsfOf(x.sold)), active: x.active, moi: pace > 0 ? round1_(x.active / pace) : null, n, smallSample: n < 5, _o: [typeOrder[x.type], x.style, x.bi] };
+  }).sort((a, b) => a._o[0] - b._o[0] || (a._o[1] < b._o[1] ? -1 : a._o[1] > b._o[1] ? 1 : 0) || a._o[2] - b._o[2])
+    .map(x => { delete x._o; return x; });
+
+  // prior-edition comparison (same windows, one month earlier) → unusual changes
+  const prevEnd = new Date(anchorEnd); prevEnd.setMonth(prevEnd.getMonth() - 1);
+  const prevStart = new Date(prevEnd); prevStart.setMonth(prevStart.getMonth() - 3);
+  const prev3e = solds.filter(r => r.date && r.date >= prevStart && r.date < prevEnd);
+  const cmp = [
+    ['medPrice3', median_(last3.map(r => r.sp)), median_(prev3e.map(r => r.sp))],
+    ['medPpsf3', ppsfOf(last3), ppsfOf(prev3e)],
+    ['sales3', last3.length, prev3e.length]
+  ];
+  const unusualChanges = cmp.filter(m => m[1] != null && m[2]).map(m => ({ metric: m[0], changePct: round1_((m[1] - m[2]) / m[2] * 100), note: 'vs prior edition' }))
+    .filter(m => Math.abs(m.changePct) >= 15);
+
+  // geo (aggregate only) + match counts, for this market's rows
+  const all = [].concat(raw.solds, raw.actives, raw.underContract, raw.backup).filter(inMarket);
+  const pts = all.filter(r => r.lat != null && r.lon != null);
+  const geoMatched = all.filter(r => r.geoSource && !/^none/.test(r.geoSource)).length;
+  let geo = null;
+  if (pts.length >= 10) {
+    const q = (arr, p) => { const a = arr.slice().sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.max(0, Math.floor(p * (a.length - 1))))]; };
+    const la = pts.map(r => r.lat), lo = pts.map(r => r.lon);
+    const r5 = v => Math.round(v * 100000) / 100000;
+    geo = { centroid: [r5(median_(la)), r5(median_(lo))], bbox: [r5(q(la, 0.02)), r5(q(lo, 0.02)), r5(q(la, 0.98)), r5(q(lo, 0.98))] };
+  }
+  const excludedRows = (raw.meta.excludedByCity ? Object.keys(raw.meta.excludedByCity).filter(cn => inMarket({ city: cn })).reduce((s, cn) => s + raw.meta.excludedByCity[cn], 0) : 0);
+
+  // completeness: data must reach the end of the report month; mid-month reports are never complete
+  const monthEnd = new Date(anchorEnd.getTime() - 864e5);
+  const dt = raw.meta.dataThrough;
+  const complete = !isMidMonth && !!dt && dt >= new Date(monthEnd.getFullYear(), monthEnd.getMonth(), monthEnd.getDate() - 2) && !raw.meta.strayHeaders;
+
+  return { monthly, segmentsByBand, priceBands: bands, unusualChanges, geo, geoMatched, geoUnmatched: all.length - geoMatched, excludedRows, complete,
+    dataThrough: dt ? ymd_(dt) : null, monthKey };
+}
+
+// direction block (resale only, vs the same months a year ago) — wording identical to the report
+function direction49_(s) {
+  let D;
+  try { D = marketDirection_(s); } catch (e) { return null; }
+  const g = s.signals || {}, now = g.now || {}, yoy = g.yoy || {};
+  const trendOf = d => d < 0 ? 'softer' : d > 0 ? 'stronger' : 'same';
+  const verdict = { SOFT: 'softening', HOT: 'strengthening', STEADY: 'steady', MIXED: 'mixed', NA: 'insufficient' }[D.code];
+  const measures = D.signals.map(x => {
+    if (x.key === 'price') return { key: 'saleToOriginalList', now: round1_(now.disc != null ? -now.disc : null), yearAgo: round1_(yoy.disc != null ? -yoy.disc : null), unit: 'pct', trend: trendOf(x.dir), n: now.nOrig, nYearAgo: yoy.nOrig };
+    if (x.key === 'cuts') return { key: 'priceCutShare', now: round1_(now.cutShare), yearAgo: round1_(yoy.cutShare), unit: 'share', typicalCutPct: round1_(now.cutSize), trend: trendOf(x.dir), n: now.nOrig, nYearAgo: yoy.nOrig };
+    if (x.key === 'dom') return { key: 'daysToSell', now: round0_(now.dom), yearAgo: round0_(yoy.dom), unit: 'days', trend: trendOf(x.dir), n: now.n, nYearAgo: yoy.n };
+    const m = x.key === 'trendTH' ? s.cmTH : s.cm, r = m && m.recentLean;
+    return { key: x.key === 'trendTH' ? 'vsPriceTrendAttached' : 'vsPriceTrend', now: round1_(r && r.bias), yearAgo: round1_(r && r.yoyBias), unit: 'pct', trend: trendOf(x.dir), n: r ? r.n : null, nYearAgo: null };
+  });
+  return { verdict, headline: String(D.label || '').replace(/^[^A-Za-z]+/, ''), summary: D.text, measures, sellers: D.sellers, buyers: D.buyers };
+}
+
+// v49.0 — the added data.json blocks (spec A0–A11)
+function data49_(s) {
+  const x = s.x49 || {};
+  const mk = s.reportMonthKey;
+  const segLabel = l => {
+    const t = /^New Construction/.test(l) ? 'new-construction' : /^Resale/.test(l) ? 'resale' : 'all';
+    const st = /Single Family/.test(l) ? 'single-family' : /Townhome/.test(l) ? 'townhome' : /Condo/.test(l) ? 'condo' : /Twin/.test(l) ? 'twin-home'
+      : /Manufactured/.test(l) ? 'manufactured' : /Cabin/.test(l) ? 'cabin' : 'attached';
+    return { type: t, style: st };
+  };
+  const tm = s.timeline || {}, cc = s.concessions || {};
+  return {
+    schemaVersion: 2, pipelineVersion: VERSION, dataThrough: x.dataThrough || null,
+    period: { reportMonth: mk, window3: { start: addMonthsToKey_(mk, -2), end: mk }, window12: { start: addMonthsToKey_(mk, -11), end: mk },
+      comparison: { start: addMonthsToKey_(mk, -14), end: addMonthsToKey_(mk, -12), basis: 'resale only' } },
+    labels: { indexBands: INDEX_BANDS_, indexLabel: idxLabel_(s.index), supplyLabel: s.moiRating, bottomLine: bottomLine_(s), priceBands: x.priceBands || priceBands_() },
+    direction: direction49_(s),
+    supply: { active: s.activeCount, salesPerMonth3: round1_(s.sales3 / 3), moi3: round1_(s.moi3), salesPerMonth12: round1_(s.sales12 / 12), moi12: round1_(s.moi12), basis: 'all', activesSource: s.activesSource },
+    deal: { listToContractDays: tm.toContract != null ? round1_(tm.toContract) : null, contractToCloseDays: tm.toClose != null ? round1_(tm.toClose) : null,
+      concessionShare: cc.on ? round1_(cc.pctWith / 100 * 100) / 100 : null, typicalConcession: cc.on ? round0_(cc.medAmt) : null,
+      typicalConcessionPct: cc.on ? round1_(cc.medPct) : null, n: s.sales3, basis: 'all' },
+    ppsfBySegment: (s.segments || []).map(g => Object.assign({ label: g.label }, segLabel(g.label), { ppsf: round0_(g.medPpsf), n: g.n })),
+    monthly: x.monthly || [],
+    quality: { smallSampleMonth: s.sales30 < GATES_.sampleSmallN, smallSample3: s.sales3 < GATES_.sampleSmallN, unusualChanges: x.unusualChanges || [],
+      complete: !!x.complete, geoMatched: x.geoMatched || 0, geoUnmatched: x.geoUnmatched || 0, excludedRows: x.excludedRows || 0 },
+    segmentsByBand: x.segmentsByBand || [],
+    geo: x.geo || null,
+    videoUrl: videoUrlFor_(mk) || ''
+  };
+}
+
+// ---------- C1 label guard ----------
+function labelGuard_(s) {
+  const B = INDEX_BANDS_, i = s.index;
+  const want = i >= B.leaningSellers ? "Strong seller's market" : i > B.balancedMax ? 'Leaning sellers' : i >= B.leaningBuyers ? 'Balanced' : i >= B.buyers ? 'Leaning buyers' : "Buyer's market";
+  const errs = [];
+  if (idxLabel_(i) !== want) errs.push('Index label "' + idxLabel_(i) + '" does not match index ' + i);
+  if (s.moi != null) {
+    const sup = s.moi < 4 ? "Seller's Market" : s.moi <= 6 ? 'Balanced Market' : "Buyer's Market";
+    if (s.moiRating !== sup) errs.push('Supply label "' + s.moiRating + '" does not match ' + s.moi.toFixed(1) + ' months');
+  }
+  return errs;
+}
+
+// ---------- C4/C5 GitHub: idempotent + retry ----------
+// Timestamps that change on every run are blanked before comparing, so a re-run with no new data makes no commit.
+function normForCompare_(t) {
+  return String(t || '')
+    .replace(/(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4} at \d{1,2}:\d{2} ?[AP]M/g, '<T>')
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, '<T>')
+    .replace(/<lastmod>[^<]*<\/lastmod>/g, '<lastmod/>')
+    .replace(/\(as of [A-Z][a-z]{2} \d{1,2}\)/g, '(as of <T>)');
+}
+let GH_STATS_ = { put: 0, same: 0, retried: 0 };
+function ghFetch_(url, opt) {
+  let last = null;
+  for (let a = 0; a < 4; a++) {
+    try {
+      const res = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true }, opt));
+      const code = res.getResponseCode();
+      if (code >= 500 || code === 429) { last = new Error('GitHub ' + code); }
+      else return res;
+    } catch (e) { last = e; }   // "Address unavailable" and other connection blips
+    if (a < 3) { GH_STATS_.retried++; Utilities.sleep(1500 * Math.pow(2, a)); }
+  }
+  throw new Error('GitHub unreachable after 3 retries — ' + (last ? last.message : '') + ' (rerun this month; it is safe)');
+}
+function ghGetFile_(g, token, path) {
+  const url = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${path}?ref=${g.branch}`;
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+  const probe = ghFetch_(url, { headers });
+  if (probe.getResponseCode() !== 200) return null;
+  const j = JSON.parse(probe.getContentText());
+  let text = null;
+  if (j.content && j.encoding === 'base64') text = Utilities.newBlob(Utilities.base64Decode(j.content.replace(/\n/g, ''))).getDataAsString('UTF-8');
+  else {
+    const raw = ghFetch_(url, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw' } });
+    if (raw.getResponseCode() === 200) text = raw.getContentText('UTF-8');
+  }
+  return { sha: j.sha, text };
+}
+
+// ---------- PARCEL GPS (spec D) ----------
+// UGRC per-county parcel layers (the statewide Parcels_Utah service is Utah County only).
+// The whole county layer is paged (2,000 parcels a page, 8 pages at a time) and matched in memory:
+// Tax ID → address → same plat → subdivision → elementary school; else GeoSource = none. Never guessed.
+const GEO_SVC_ = 'https://services1.arcgis.com/99lidPhWCzftIe9K/ArcGIS/rest/services/';
+const GEO_COLS_ = ['Lat', 'Lon', 'GeoSource'];
+const GEO_FINAL_ = { parcel: 1, address: 1 };
+function geoCountySvc_(county) {
+  const words = String(county || '').replace(/county/i, '').trim().split(/\s+/).filter(Boolean);
+  return words.length ? 'Parcels_' + words.map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join('') : '';
+}
+function geoId_(v) {
+  const s = String(v == null ? '' : v).trim().toUpperCase();
+  if (!s || /^(NULL|N\/?A|NONE|PENDING|TBD|0+)$/.test(s)) return '';
+  return s.replace(/[^0-9A-Z]/g, '');
+}
+function geoPlat_(id) { return id && id.length >= 7 ? id.slice(0, id.length - 4) : ''; }
+const GEO_WORDS_ = { NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', STREET: 'ST', DRIVE: 'DR', LANE: 'LN', AVENUE: 'AVE', CIRCLE: 'CIR',
+  COURT: 'CT', ROAD: 'RD', CYN: 'CANYON', PLACE: 'PL', BOULEVARD: 'BLVD', PARKWAY: 'PKWY', TRAIL: 'TRL', COVE: 'CV' };
+function geoAddr_(v) {
+  return String(v == null ? '' : v).toUpperCase().replace(/#.*$/, '').replace(/\b(UNIT|APT|STE|BLDG)\b.*$/, '').replace(/[.,]/g, ' ')
+    .split(/\s+/).filter(Boolean).map(w => GEO_WORDS_[w] || w).join(' ');
+}
+function geoMedian_(pts) {
+  if (!pts.length) return null;
+  return [median_(pts.map(p => p[0])), median_(pts.map(p => p[1]))];
+}
+
+// budgetMs: time this step may use. Returns a one-line summary.
+function geoFill_(budgetMs) {
+  const t0 = Date.now();
+  budgetMs = budgetMs || 200000;
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getSheetByName('Data');
+  if (!sh || sh.getLastRow() < 2) return 'no data';
+  ensureDataHeaderCurrent_(sh);
+  const width = sh.getLastColumn(), n = sh.getLastRow() - 1;
+  const hdr = sh.getRange(1, 1, 1, width).getValues()[0].map(h => canonHeader_(String(h)));
+  const ci = h => hdr.indexOf(h);
+  const need = ['Tax ID', 'Address', 'City', 'County', 'Subdivision', 'Elementary School', 'Lat', 'Lon', 'GeoSource', 'MLS#'];
+  const col = {}; need.forEach(h => { col[h] = ci(h); });
+  if (col['Lat'] < 0 || col['Lon'] < 0 || col['GeoSource'] < 0) return 'Lat/Lon/GeoSource columns missing';
+  const read = h => col[h] > -1 ? sh.getRange(2, col[h] + 1, n, 1).getValues().map(r => r[0]) : new Array(n).fill('');
+  const V = {}; need.forEach(h => { V[h] = read(h); });
+  const lat = V['Lat'].slice(), lon = V['Lon'].slice(), src = V['GeoSource'].map(x => String(x || '').trim());
+
+  const month = monthKeyOf_(new Date());
+  const byCounty = {};
+  for (let i = 0; i < n; i++) {
+    if (!String(V['MLS#'][i] || '').trim()) continue;
+    if (GEO_FINAL_[src[i]] && lat[i] !== '' && lon[i] !== '') continue;
+    const svc = geoCountySvc_(V['County'][i] || CONFIG.county || '');
+    if (!svc) { src[i] = 'none'; continue; }
+    (byCounty[svc] = byCounty[svc] || []).push(i);
+  }
+  const notes = [];
+  let stoppedEarly = false;
+  Object.keys(byCounty).forEach(svc => {
+    const rows = byCounty[svc];
+    const fresh = rows.filter(i => !src[i]).length;
+    const last = props_().getProperty('GEO_LAST_SCAN_' + svc) || '';
+    const resume = Number(props_().getProperty('GEO_RESUME_' + svc) || 0);
+    if (!fresh && last === month && !resume) { notes.push(svc.replace('Parcels_', '') + ': ' + rows.length + ' still unmatched (rescanned monthly)'); return; }
+    if (Date.now() - t0 > budgetMs - 15000) { stoppedEarly = true; return; }
+    const wantId = {}, wantAddr = {}, wantPlat = {};
+    rows.forEach(i => {
+      const id = geoId_(V['Tax ID'][i]);
+      if (id) { wantId[id] = 1; if (id.length === 9) wantId['0' + id] = 1; const p = geoPlat_(id); if (p) wantPlat[p] = 1; }
+      const a = geoAddr_(V['Address'][i]); if (a) wantAddr[a] = 1;
+    });
+    const hitId = {}, hitAddr = {}, hitPlat = {};
+    const base = GEO_SVC_ + svc + '/FeatureServer/0/query';
+    let count = 0;
+    try {
+      const c = JSON.parse(UrlFetchApp.fetch(base + '?where=1%3D1&returnCountOnly=true&f=json', { muteHttpExceptions: true }).getContentText());
+      count = c.count || 0;
+    } catch (e) { count = 0; }
+    if (!count) { notes.push(svc.replace('Parcels_', '') + ': parcel layer not reachable — try again later'); return; }
+    const pages = Math.ceil(count / 2000);
+    const order = [];
+    for (let p = resume; p < pages; p++) order.push(p);
+    for (let p = 0; p < Math.min(resume, pages); p++) order.push(p);
+    let done = 0;
+    for (let w = 0; w < order.length; w += 8) {
+      if (Date.now() - t0 > budgetMs - 10000) { stoppedEarly = true; props_().setProperty('GEO_RESUME_' + svc, String(order[w])); break; }
+      const wave = order.slice(w, w + 8);
+      const reqs = wave.map(p => ({ url: base + '?where=1%3D1&outFields=PARCEL_ID,PARCEL_ADD,PARCEL_CITY&returnCentroid=true&returnGeometry=false&outSR=4326' +
+        '&orderByFields=OBJECTID&resultOffset=' + (p * 2000) + '&resultRecordCount=2000&f=json', muteHttpExceptions: true }));
+      let res;
+      try { res = UrlFetchApp.fetchAll(reqs); } catch (e) { res = []; }
+      wave.forEach((p, k) => {
+        let j = null;
+        for (let a = 0; a < 3 && !j; a++) {
+          try {
+            const r = a === 0 && res[k] ? res[k] : UrlFetchApp.fetch(reqs[k].url, { muteHttpExceptions: true });
+            const o = JSON.parse(r.getContentText());
+            if (o.features) j = o; else Utilities.sleep(1000 * (a + 1));
+          } catch (e) { Utilities.sleep(1000 * (a + 1)); }
+        }
+        if (!j) return;
+        done++;
+        j.features.forEach(f => {
+          if (!f.centroid) return;
+          const at = f.attributes || {}, pt = [f.centroid.y, f.centroid.x];
+          const id = geoId_(at.PARCEL_ID);
+          if (id && wantId[id] && !hitId[id]) hitId[id] = pt;
+          const a = geoAddr_(at.PARCEL_ADD);
+          if (a && wantAddr[a]) (hitAddr[a] = hitAddr[a] || []).push({ pt, city: String(at.PARCEL_CITY || '').toUpperCase() });
+          const pl = geoPlat_(id);
+          if (pl && wantPlat[pl]) (hitPlat[pl] = hitPlat[pl] || []).push(pt);
+        });
+      });
+    }
+    const full = done === pages && !stoppedEarly;
+    if (full) { props_().deleteProperty('GEO_RESUME_' + svc); props_().setProperty('GEO_LAST_SCAN_' + svc, month); }
+    let nId = 0, nAddr = 0;
+    rows.forEach(i => {
+      const id = geoId_(V['Tax ID'][i]);
+      const hit = id && (hitId[id] || (id.length === 9 && hitId['0' + id]));
+      if (hit) { lat[i] = hit[0]; lon[i] = hit[1]; src[i] = 'parcel'; nId++; return; }
+      const a = geoAddr_(V['Address'][i]), cands = a ? hitAddr[a] : null;
+      if (cands && cands.length) {
+        const city = String(V['City'][i] || '').toUpperCase();
+        const same = cands.filter(c => c.city === city);
+        const use = same.length ? same : cands;
+        const m = geoMedian_(use.map(c => c.pt));
+        const spread = Math.max.apply(null, use.map(c => Math.abs(c.pt[0] - m[0]) + Math.abs(c.pt[1] - m[1])));
+        if (spread < 0.005) { lat[i] = m[0]; lon[i] = m[1]; src[i] = 'address'; nAddr++; return; }
+      }
+      if (full) { const pl = geoPlat_(id); const m = pl && hitPlat[pl] ? geoMedian_(hitPlat[pl]) : null; if (m) { lat[i] = m[0]; lon[i] = m[1]; src[i] = 'plat'; } }
+    });
+    notes.push(svc.replace('Parcels_', '') + ': ' + nId + ' by Tax ID, ' + nAddr + ' by address' + (full ? '' : ' (partial scan — run 📍 Fill Parcel GPS again)'));
+  });
+
+  // subdivision → school fallbacks (from matched rows only)
+  const grp = (key) => {
+    const g = {};
+    for (let i = 0; i < n; i++) if (GEO_FINAL_[src[i]] && lat[i] !== '') {
+      const k = key(i); if (k) (g[k] = g[k] || []).push([Number(lat[i]), Number(lon[i])]);
+    }
+    return g;
+  };
+  const sub = grp(i => String(V['Subdivision'][i] || '').trim().toUpperCase() + '|' + String(V['City'][i] || '').toUpperCase());
+  const sch = grp(i => String(V['Elementary School'][i] || '').trim().toUpperCase());
+  let nSub = 0, nSch = 0, nNone = 0;
+  for (let i = 0; i < n; i++) {
+    if (!String(V['MLS#'][i] || '').trim() || GEO_FINAL_[src[i]] || src[i] === 'plat') continue;
+    if (src[i] === '' && stoppedEarly) continue;   // not scanned yet — leave for the next run
+    const sk = String(V['Subdivision'][i] || '').trim().toUpperCase();
+    const s1 = sk && sub[sk + '|' + String(V['City'][i] || '').toUpperCase()];
+    if (s1 && s1.length >= 3) { const m = geoMedian_(s1); lat[i] = m[0]; lon[i] = m[1]; src[i] = 'subdivision'; nSub++; continue; }
+    const s2 = sch[String(V['Elementary School'][i] || '').trim().toUpperCase()];
+    if (s2 && s2.length >= 5) { const m = geoMedian_(s2); lat[i] = m[0]; lon[i] = m[1]; src[i] = 'school'; nSch++; continue; }
+    lat[i] = ''; lon[i] = ''; src[i] = 'none'; nNone++;
+  }
+  const r6 = v => v === '' || v == null ? '' : Math.round(Number(v) * 1e6) / 1e6;
+  sh.getRange(2, col['Lat'] + 1, n, 1).setValues(lat.map(v => [r6(v)])).setNumberFormat('0.000000');
+  sh.getRange(2, col['Lon'] + 1, n, 1).setValues(lon.map(v => [r6(v)])).setNumberFormat('0.000000');
+  sh.getRange(2, col['GeoSource'] + 1, n, 1).setValues(src.map(v => [v])).setNumberFormat('@');
+  const tally = {}; src.forEach((v, i) => { if (String(V['MLS#'][i] || '').trim()) tally[v || 'blank'] = (tally[v || 'blank'] || 0) + 1; });
+  const total = Object.keys(tally).reduce((a, k) => a + tally[k], 0);
+  const matched = (tally.parcel || 0) + (tally.address || 0);
+  return '📍 GPS ' + matched + ' of ' + total + ' rows on the parcel (' + Math.round(matched / Math.max(total, 1) * 100) + '%) · ' +
+    ['plat', 'subdivision', 'school', 'none', 'blank'].filter(k => tally[k]).map(k => k + ' ' + tally[k]).join(' · ') +
+    (notes.length ? ' · ' + notes.join(' · ') : '') + (stoppedEarly ? ' · ⏱ stopped for time — run 📍 Fill Parcel GPS again' : '');
+}
+function fillParcelGps() { return geoFill_(300000); }
+function menuFillParcelGps() { const r = runLogged_('fillParcelGps'); alertIfDesktop_(r); }
+
+// ---------- areas.json (spec B) ----------
+function areaSlug_(folder) { const f = String(folder || '').replace(/\/+$/, ''); return f ? f.split('/').pop() : 'traverse-mountain'; }
+function updateAreas_(g, token, entries) {
+  if (pathPrefix_()) return 'test mode — areas.json not touched';
+  const url = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/areas.json`;
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+  for (let a = 0; a < 3; a++) {
+    const cur = ghGetFile_(g, token, 'areas.json');
+    let list = [];
+    try { list = cur && cur.text ? JSON.parse(cur.text) : []; } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    entries.forEach(e => {
+      const i = list.findIndex(x => x.slug === e.slug);
+      if (i > -1) list[i] = Object.assign({}, list[i], e); else list.push(e);
+    });
+    list.sort((x, y) => (x.status === 'tool') - (y.status === 'tool') || String(x.name).localeCompare(String(y.name)));
+    const text = JSON.stringify(list, null, 1) + '\n';
+    if (cur && cur.text != null && normForCompare_(cur.text) === normForCompare_(text)) { GH_STATS_.same++; return 'areas.json unchanged'; }
+    const payload = { message: 'areas.json — ' + entries.map(e => e.slug).join(', ') + ' (' + VERSION + ')',
+      content: Utilities.base64Encode(text, Utilities.Charset.UTF_8), branch: g.branch };
+    if (cur) payload.sha = cur.sha;
+    const res = ghFetch_(url, { method: 'put', headers, contentType: 'application/json', payload: JSON.stringify(payload) });
+    const code = res.getResponseCode();
+    if (code === 200 || code === 201) { GH_STATS_.put++; return 'areas.json updated'; }
+    if (code !== 409 && code !== 422) throw new Error('areas.json write failed (' + code + '): ' + res.getContentText().slice(0, 150));
+    Utilities.sleep(1000 * (a + 1));   // someone else wrote it — re-read and merge again
+  }
+  throw new Error('areas.json: write conflict 3 times — rerun');
+}
+function areaEntry_(s, folder, latestMonth, months) {
+  const loc = locationObj_();
+  const mainFolder = String(loc.path || '').replace(/index\.html$/, '');
+  const parent = mainFolder && mainFolder !== folder ? areaSlug_(mainFolder) : null;
+  return { slug: areaSlug_(folder), name: CONFIG.farmName, path: folder, county: (s.x49 && s.x49.county) || null, parent,
+    latestMonth: latestMonth || null, months: (months || []).slice().sort(), hasVideo: !!videoUrlFor_(latestMonth), status: 'live' };
+}
+
+// ---------- market context (▶ Run Report for Market) ----------
+function applyMarket_(market) {
+  CONFIG.farmName = market.name; CONFIG.farmShort = market.name; CONFIG.scopeNote = market.scopeNote;
+  CONFIG.areaLine = 'all of ' + market.name; CONFIG.numbersLine = "Here's " + market.name + ' in numbers.';
+  CONFIG.agentTagline = 'Data-driven real estate in ' + market.name; CONFIG.github.path = pathPrefix_() + market.githubPath;
+}
+// month picker shared by 🗓 Run Report for Month and ▶ Run Report for Market
+function pickMonths_(ui, title, intro) {
+  const months = availableMonths_();
+  if (!months.length) { ui.alert('No sold data found — paste an export and run 1. Import & Build first.'); return null; }
+  const desc = months.slice().reverse();
+  const list = desc.map((k, i) => (i + 1) + ' — ' + monthLabel_(k) + (k === detectFinalizedMonthKey_() ? '  ← LIVE month' : '')).join('\n');
+  const r = ui.prompt(title, intro + '\n\n' + list, ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return null;
+  const txt = r.getResponseText().trim();
+  if (!txt) return [detectFinalizedMonthKey_()];
+  const nums = txt.split(',').map(x => parseInt(x.trim(), 10)).filter(k => k >= 1 && k <= desc.length);
+  if (!nums.length) { ui.alert('Not a valid number.'); return null; }
+  return Array.from(new Set(nums.map(k => desc[k - 1]))).sort();
+}
+
+// ---------- comps.csv → private market-data repo (spec E). OFF until the repo + its own token exist ----------
+const MARKET_DATA_REPO_ = 'market-data';
+function marketDataToken_() { try { return props_().getProperty('MARKET_DATA_TOKEN') || ''; } catch (e) { return ''; } }
+function setMarketDataToken() {
+  const ui = ui_();
+  if (!ui) throw new Error('🔑 Set Market-Data Token needs a computer (dialog).');
+  const r = ui.prompt('🔑 Market-Data Token', 'Paste the fine-grained GitHub token that can write ONLY to the private "' + MARKET_DATA_REPO_ +
+    '" repo (Contents: Read and write). Blank = turn comps.csv off.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return 'cancelled';
+  const t = r.getResponseText().trim();
+  if (!t) { props_().deleteProperty('MARKET_DATA_TOKEN'); ui.alert('comps.csv is OFF.'); return 'comps.csv off'; }
+  props_().setProperty('MARKET_DATA_TOKEN', t);
+  const res = UrlFetchApp.fetch('https://api.github.com/repos/' + CONFIG.github.owner + '/' + MARKET_DATA_REPO_,
+    { headers: { Authorization: 'Bearer ' + t, Accept: 'application/vnd.github+json' }, muteHttpExceptions: true });
+  let msg;
+  if (res.getResponseCode() !== 200) msg = '⚠️ Saved, but the token cannot see ' + MARKET_DATA_REPO_ + ' (' + res.getResponseCode() + ') — check the repo exists and the token covers it.';
+  else msg = JSON.parse(res.getContentText()).private ? '✓ Saved — ' + MARKET_DATA_REPO_ + ' is private. comps.csv is ON (written on every live run).'
+    : '🛑 ' + MARKET_DATA_REPO_ + ' is PUBLIC — comps.csv stays OFF until the repo is private.';
+  ui.alert(msg);
+  return msg;
+}
+function menuSetMarketDataToken() { runLogged_('setMarketDataToken'); }
+const COMPS_COLS_ = [
+  ['MLS#'], ['Status'], ['Address'], ['City'], ['Zip'], ['Subdivision'], ['Tax ID'], ['Lat'], ['Lon'], ['GeoSource'], ['Elementary School'], ['Market slug', 'slug'],
+  ['List Price'], ['Original List Price'], ['Sold Price'], ['Concessions', 'Sold Concessions'], ['NET', 'net'], ['Entry Date'], ['Under Contract Date'], ['Sold Date'],
+  ['Price Reduction Date'], ['Canceled Date'], ['Withdrawn Date'], ['Expiration Date'], ['DOM'], ['Sold Terms'],
+  ['Property Type'], ['Style'], ['Style group', 'styleGroup'], ['Year Built'], ['Effective Year Built'], ['GLA', 'gla'], ['Total Square Feet'],
+  ['Main Floor Square Feet'], ['Second Floor Square Feet'], ['Basement Square Feet'], ['Basement type', 'Basement'], ['Basement Finished %', 'Basement Finished'],
+  ['Walkout', 'walkout'], ['Beds', 'Total Bedrooms'], ['Baths', 'Total Bathrooms'], ['Garage Capacity'], ['Total Kitchens'], ['Basement Kitchen'],
+  ['ADU On Property'], ['ADU Type'], ['ADU Square Feet'], ['ADU Beds'], ['ADU Baths'], ['ADU Separate Kitchen'],
+  ['Acres (MLS)', 'Acres'], ['Assessor Acres'], ['Water Rights', 'blank'], ['Solar Ownership'], ['New Construction', 'newcon'], ['Data-quality flag', 'Data Flags']
+];
+function styleGroup_(style) {
+  const s = String(style || '').toLowerCase();
+  return /rambler|ranch/.test(s) ? 'rambler' : /split[\s-]*entry|bi-?level/.test(s) ? 'split-entry' : /tri|multi|split[\s-]*level/.test(s) ? 'multi-level' : /2\s*story|two|3\s*story/.test(s) ? '2-story' : '';
+}
+function writeCompsCsv_(slug, cities) {
+  const token = marketDataToken_();
+  if (!token) return '';
+  const sh = SpreadsheetApp.getActive().getSheetByName('Data');
+  const v = sh.getDataRange().getValues();
+  const hdr = v[0].map(h => canonHeader_(String(h)));
+  const ci = h => hdr.indexOf(h);
+  const now = new Date(), y3 = new Date(now), y1 = new Date(now);
+  y3.setFullYear(y3.getFullYear() - 3); y1.setFullYear(y1.getFullYear() - 1);
+  const inC = c => !cities || !cities.length || cities.some(x => String(x).toLowerCase() === String(c || '').toLowerCase());
+  const cell = (row, h) => { const i = ci(h); return i > -1 ? row[i] : ''; };
+  const out = [COMPS_COLS_.map(c => c[0])];
+  for (let r = 1; r < v.length; r++) {
+    const row = v[r];
+    if (!String(cell(row, 'MLS#')).trim() || !inC(cell(row, 'City'))) continue;
+    const st = canonStatus_(cell(row, 'Status'));
+    const dSold = toDate_(cell(row, 'Sold Date'));
+    const dOff = toDate_(cell(row, 'Status Change Date')) || toDate_(cell(row, 'Canceled Date')) || toDate_(cell(row, 'Withdrawn Date'));
+    const keep = st === 'SOLD' ? (dSold && dSold >= y3)
+      : /ACTIVE|UNDER CONTRACT|BACKUP|CONTINGENT/.test(st) ? true
+      : /EXPIRED|WITHDRAWN|CANCEL/.test(st) ? (dOff && dOff >= y1) : false;
+    if (!keep) continue;
+    const sp = num_(cell(row, 'Sold Price')), conc = num_(cell(row, 'Sold Concessions')) || 0;
+    out.push(COMPS_COLS_.map(c => {
+      const k = c[1] || c[0];
+      if (k === 'slug') return slug;
+      if (k === 'net') return sp ? sp - conc : '';
+      if (k === 'styleGroup') return styleGroup_(cell(row, 'Style'));
+      if (k === 'gla') return cell(row, 'Gross Living Area (GLA)') || ((num_(cell(row, 'Main Floor Square Feet')) || 0) + (num_(cell(row, 'Second Floor Square Feet')) || 0) + (num_(cell(row, 'Third Floor Square Feet')) || 0) || '');
+      if (k === 'walkout') return /walkout/i.test(String(cell(row, 'Basement'))) ? 'Y' : '';
+      if (k === 'newcon') return isNewCon_(num_(cell(row, 'Year Built')), csNorm_(cell(row, 'Construction Status'))) ? 'Y' : '';
+      if (k === 'blank') return '';
+      const val = cell(row, k);
+      return val instanceof Date ? ymd_(val) : val;
+    }));
+  }
+  const esc = x => { const s = String(x == null ? '' : x); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = out.map(r => r.map(esc).join(',')).join('\n') + '\n';
+  const g = { owner: CONFIG.github.owner, repo: MARKET_DATA_REPO_, branch: 'main', path: '' };
+  if (csv.length > 45 * 1024 * 1024) return '⚠️ comps.csv over 45 MB — not written (split by city needed)';
+  const r = ghPut_(g, token, slug + '/comps.csv', csv, slug + ' comps ' + (out.length - 1) + ' rows (' + VERSION + ')');
+  return '🔒 comps.csv ' + (out.length - 1) + ' rows (' + r + ')';
+}
+
+// ---------- compare page data source: areas.json (falls back to the old list) ----------
+function compareLocations_() {
+  try {
+    const res = UrlFetchApp.fetch(`https://${CONFIG.github.owner}.github.io/${CONFIG.github.repo}/areas.json`, { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) {
+      const a = JSON.parse(res.getContentText()).filter(x => x.status === 'live').map(x => ({ path: x.path, label: x.name }));
+      if (a.length) return a;
+    }
+  } catch (e) {}
+  return COMPARE_LOCATIONS;
 }
 
 // Applied on every load (bound mode). In library mode setContext() re-applies per sheet.
