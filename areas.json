@@ -74,10 +74,11 @@
   "path": "eagle-mountain-ranches/",
   "county": "Utah",
   "parent": "eagle-mountain",
-  "latestMonth": "2026-09",
+  "latestMonth": "2026-10",
   "months": [
    "2026-08",
-   "2026-09"
+   "2026-09",
+   "2026-10"
   ],
   "hasVideo": false,
   "status": "live"
