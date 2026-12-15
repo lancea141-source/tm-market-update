@@ -46,6 +46,19 @@
   "status": "live"
  },
  {
+  "slug": "eagle-mountain-city-center",
+  "name": "Eagle Mountain City Center",
+  "path": "eagle-mountain-city-center/",
+  "county": "Utah",
+  "parent": "eagle-mountain",
+  "latestMonth": "2026-08",
+  "months": [
+   "2026-08"
+  ],
+  "hasVideo": false,
+  "status": "live"
+ },
+ {
   "slug": "grantsville",
   "name": "Grantsville",
   "path": "grantsville/",
