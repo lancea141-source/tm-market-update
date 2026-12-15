@@ -1,6 +1,6 @@
 /**
  * MARKET UPDATE PIPELINE — Lance the Realtor (multi-location)
- * File: MarketPipeline_v49.1.gs
+ * File: MarketPipeline_v49.2.gs
  * VERSION — see const VERSION below (the banner is not the source of truth)
  * ------------------------------------------------
  * CHANGELOG
@@ -298,6 +298,10 @@
  *  v40.0 header-name parsing, Run Log.  v39 month-anchored reports.
  *  (Full v24–v45 notes: see MarketPipeline_v45.0 file / prior versions.)
  * ------------------------------------------------
+ *  v49.2 AREA MARKETS: a 🏙️ Markets row can carry a Boundary (KML polygon) — the report covers
+ *        only homes whose parcel point falls inside it (e.g. Eagle Mountain City Center / The
+ *        Ranches). Approximate-GPS homes go by their subdivision's majority area, else are left
+ *        out and counted (quality.areaFlagged); homes within 50 m of the line are counted.
  *  v49.1 parcel GPS fix: downloads only the parcels in the sheet's cities (Eagle Mountain
  *        23k instead of Utah County's 286k), stops at ~3.5 min so it never hits Google's limit
  *        and keeps what it found, progress toasts, 📍 Fill Parcel GPS checkbox on ▶ Run (phone).
@@ -312,7 +316,7 @@
  * small fixes stay in the THIRD digit (v46.0 → v46.1).
  */
 
-const VERSION = 'v49.1';
+const VERSION = 'v49.2';
 
 // ============================================================
 // v46.0 — CONTEXT (bound script OR library). When used as a library,
@@ -1261,8 +1265,7 @@ function getActives_() { return scanAll_().actives; }
 // ============================================================
 function computeStatsForMonth_(monthKey, isMidMonth, cityFilter) {
   const raw = scanAll_();
-  const inCities = r => !cityFilter || !cityFilter.length ||
-    cityFilter.some(c => String(r.city || '').toLowerCase() === String(c).toLowerCase());
+  const inCities = marketPred_(cityFilter);   // v49.2 — cities + optional area boundary
   const solds = cityFilter ? raw.solds.filter(inCities) : raw.solds;
   const actives = cityFilter ? raw.actives.filter(inCities) : raw.actives;
   const now = new Date();
@@ -3377,7 +3380,7 @@ function activeAsOf_(asOf, cityFilter) {
   const byMls = {};
   ev.forEach(e => {
     if (e.date >= asOf) return;
-    if (cityFilter && cityFilter.length && !cityFilter.some(c => c.toLowerCase() === e.city.toLowerCase())) return;
+    if (cityFilter && cityFilter.length && !marketPred_(cityFilter)(e)) return;
     const cur = byMls[e.mls];
     if (!cur || e.date > cur.date || (e.date.getTime() === cur.date.getTime() && e.seq > cur.seq)) {
       byMls[e.mls] = { date: e.date, seq: e.seq, status: e.status, lp: e.lp != null ? e.lp : (cur ? cur.lp : null) };
@@ -3392,7 +3395,7 @@ function priceCutsForMonth_(monthKey, cityFilter) {
   const cuts = [];
   readHistory_().forEach(e => {
     if (e.month !== monthKey || e.source !== 'import' || e.event.indexOf('PRICE ') !== 0) return;
-    if (cityFilter && cityFilter.length && !cityFilter.some(c => c.toLowerCase() === e.city.toLowerCase())) return;
+    if (cityFilter && cityFilter.length && !marketPred_(cityFilter)(e)) return;
     const m = e.event.match(/PRICE\s+([\d.]+)→([\d.]+)/);
     if (m && Number(m[2]) < Number(m[1])) cuts.push((Number(m[1]) - Number(m[2])) / Number(m[1]) * 100);
   });
@@ -4997,7 +5000,7 @@ function updateListingEstimates_(market) {
   const ci = {}; headers.forEach((h, i) => ci[h] = i);
   const raw = scanAll_();
   const cityFilter = market && market.cities && market.cities.length ? market.cities : null;
-  const inCities = r => !cityFilter || cityFilter.some(c => String(r.city || '').toLowerCase() === String(c).toLowerCase());
+  const inCities = marketPred_(cityFilter);   // v49.2
   const solds = cityFilter ? raw.solds.filter(inCities) : raw.solds;
   const actives = cityFilter ? raw.actives.filter(inCities) : raw.actives;
   const underContract = cityFilter ? raw.underContract.filter(inCities) : raw.underContract;
@@ -5811,11 +5814,15 @@ function pushRateHistory_(s) {
 // 🏙️ MARKETS (multi-city sheets only — tab created on first use)
 // ============================================================
 const MARKETS_TAB = '🏙️ Markets';
-const MARKETS_HEADERS = ['Market Name', 'Cities', 'GitHub Path', 'Scope Note'];
+const MARKETS_HEADERS = ['Market Name', 'Cities', 'GitHub Path', 'Scope Note', 'Boundary'];   // v49.2: Boundary = KML file#placemark name (blank = whole cities)
 function ensureMarketsTab_() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(MARKETS_TAB);
-  if (sh && String(sh.getRange(1, 1).getValue()).trim() === 'Market Name') return sh;
+  if (sh && String(sh.getRange(1, 1).getValue()).trim() === 'Market Name') {
+    if (String(sh.getRange(1, 5).getValue()).trim() !== 'Boundary')   // v49.2 — add the column, keep the rows
+      sh.getRange(1, 5).setValue('Boundary').setBackground(CONFIG.brand.navy).setFontColor(CONFIG.brand.cream).setFontWeight('bold');
+    return sh;
+  }
   if (sh) ss.deleteSheet(sh);
   sh = ss.insertSheet(MARKETS_TAB);
   sh.setTabColor(CONFIG.brand.olive);
@@ -5834,16 +5841,18 @@ function listDistinctCities_() {
 function readMarkets_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(MARKETS_TAB);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, MARKETS_HEADERS.length).getValues().filter(r => String(r[0]).trim()).map((r, i) => ({
-    sheetRow: i + 2, name: String(r[0]).trim(), cities: String(r[1]).split(',').map(s => s.trim()).filter(Boolean),
-    githubPath: String(r[2]).trim(), scopeNote: String(r[3]).trim()
-  }));
+  return sh.getRange(2, 1, sh.getLastRow() - 1, MARKETS_HEADERS.length).getValues().filter(r => String(r[0]).trim()).map((r, i) => {
+    const m = { sheetRow: i + 2, name: String(r[0]).trim(), cities: String(r[1]).split(',').map(s => s.trim()).filter(Boolean),
+      githubPath: String(r[2]).trim(), scopeNote: String(r[3]).trim(), boundary: String(r[4] || '').trim() };
+    if (m.boundary) { m.cities = m.cities.slice(); m.cities.area = { spec: m.boundary, name: m.name }; }   // v49.2 — rides along with the city list
+    return m;
+  });
 }
 function upsertMarket_(name, cities, githubPath, scopeNote) {
   const sh = ensureMarketsTab_();
   const existing = readMarkets_().find(m => m.name.toLowerCase() === name.toLowerCase());
   const row = [name, cities.join(', '), githubPath, scopeNote];
-  if (existing) sh.getRange(existing.sheetRow, 1, 1, 4).setValues([row]);
+  if (existing) sh.getRange(existing.sheetRow, 1, 1, 4).setValues([row]);   // Boundary (col 5) is left as typed
   else sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([row]);
 }
 function unassignedCities_() {
@@ -6147,7 +6156,7 @@ function ymd_(d) { return d ? Utilities.formatDate(d, tz_(), 'yyyy-MM-dd') : nul
 function computeExtras49_(c) {
   const { solds, actives, last12, last3, anchorEnd, monthKey, raw, cityFilter, isMidMonth } = c;
   const ppsfOf = rs => median_(rs.filter(r => r.sqft).map(r => r.sp / r.sqft));
-  const inMarket = r => !cityFilter || !cityFilter.length || cityFilter.some(x => String(r.city || '').toLowerCase() === String(x).toLowerCase());
+  const inMarket = marketPred_(cityFilter);   // v49.2
 
   // monthly counts (12 months), resale vs new construction
   const by = {};
@@ -6196,6 +6205,7 @@ function computeExtras49_(c) {
     const r5 = v => Math.round(v * 100000) / 100000;
     geo = { centroid: [r5(median_(la)), r5(median_(lo))], bbox: [r5(q(la, 0.02)), r5(q(lo, 0.02)), r5(q(la, 0.98)), r5(q(lo, 0.98))] };
   }
+  const areaQ = cityFilter && cityFilter.area ? areaQuality_(cityFilter) : null;   // v49.2
   const excludedRows = (raw.meta.excludedByCity ? Object.keys(raw.meta.excludedByCity).filter(cn => inMarket({ city: cn })).reduce((s, cn) => s + raw.meta.excludedByCity[cn], 0) : 0);
 
   // completeness: data must reach the end of the report month; mid-month reports are never complete
@@ -6204,7 +6214,7 @@ function computeExtras49_(c) {
   const complete = !isMidMonth && !!dt && dt >= new Date(monthEnd.getFullYear(), monthEnd.getMonth(), monthEnd.getDate() - 2) && !raw.meta.strayHeaders;
 
   return { monthly, segmentsByBand, priceBands: bands, unusualChanges, geo, geoMatched, geoApprox, geoUnmatched: all.length - geoMatched - geoApprox, excludedRows, complete,
-    dataThrough: dt ? ymd_(dt) : null, monthKey };
+    dataThrough: dt ? ymd_(dt) : null, monthKey, areaQ };
 }
 
 // direction block (resale only, vs the same months a year ago) — wording identical to the report
@@ -6248,7 +6258,8 @@ function data49_(s) {
     ppsfBySegment: (s.segments || []).map(g => Object.assign({ label: g.label }, segLabel(g.label), { ppsf: round0_(g.medPpsf), n: g.n })),
     monthly: x.monthly || [],
     quality: { smallSampleMonth: s.sales30 < GATES_.sampleSmallN, smallSample3: s.sales3 < GATES_.sampleSmallN, unusualChanges: x.unusualChanges || [],
-      complete: !!x.complete, geoMatched: x.geoMatched || 0, geoApprox: x.geoApprox || 0, geoUnmatched: x.geoUnmatched || 0, excludedRows: x.excludedRows || 0 },
+      complete: !!x.complete, geoMatched: x.geoMatched || 0, geoApprox: x.geoApprox || 0, geoUnmatched: x.geoUnmatched || 0, excludedRows: x.excludedRows || 0,
+      ...(x.areaQ ? { area: x.areaQ.name, areaAssigned: x.areaQ.assigned, areaFlagged: x.areaQ.flagged, nearBoundary: x.areaQ.near } : {}) },
     segmentsByBand: x.segmentsByBand || [],
     geo: x.geo || null,
     videoUrl: videoUrlFor_(mk) || ''
@@ -6587,6 +6598,7 @@ function writeCompsCsv_(slug, cities) {
   for (let r = 1; r < v.length; r++) {
     const row = v[r];
     if (!String(cell(row, 'MLS#')).trim() || !inC(cell(row, 'City'))) continue;
+    if (cities && cities.area && !areaMembers_(cities.area).set.has(String(cell(row, 'MLS#')).trim())) continue;   // v49.2
     const st = canonStatus_(cell(row, 'Status'));
     const dSold = toDate_(cell(row, 'Sold Date'));
     const dOff = toDate_(cell(row, 'Status Change Date')) || toDate_(cell(row, 'Canceled Date')) || toDate_(cell(row, 'Withdrawn Date'));
@@ -6626,6 +6638,90 @@ function compareLocations_() {
     }
   } catch (e) {}
   return COMPARE_LOCATIONS;
+}
+
+// ============================================================
+// v49.2 — AREA MARKETS (boundary polygons from a KML file)
+// Boundary cell: "<file.kml>#<Placemark name>" (file in the repo's assets/boundaries/) or a full https URL#name.
+// ============================================================
+let AREA_CACHE_ = {};
+function marketPred_(cityFilter) {
+  const cities = cityFilter && cityFilter.length ? cityFilter.map(c => String(c).toLowerCase()) : null;
+  const set = cityFilter && cityFilter.area ? areaMembers_(cityFilter.area).set : null;
+  return r => (!cities || cities.indexOf(String(r.city || '').toLowerCase()) > -1) && (!set || set.has(String(r.mls || '').trim()));
+}
+function areaPolygon_(spec) {
+  const k = 'poly:' + spec;
+  if (AREA_CACHE_[k]) return AREA_CACHE_[k];
+  const hash = spec.lastIndexOf('#');
+  if (hash < 1) throw new Error('Boundary "' + spec + '" — write it as file.kml#Area Name');
+  const file = spec.slice(0, hash).trim(), want = spec.slice(hash + 1).trim().toLowerCase();
+  const g = CONFIG.github;
+  const url = /^https?:/.test(file) ? file : `https://raw.githubusercontent.com/${g.owner}/${g.repo}/${g.branch}/assets/boundaries/${file}`;
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Boundary file not found (' + res.getResponseCode() + '): ' + url);
+  const kml = res.getContentText();
+  const marks = kml.split('<Placemark').slice(1);
+  const hit = marks.find(m => { const n = (m.match(/<name>([^<]*)<\/name>/) || [])[1] || ''; return n.trim().toLowerCase() === want; });
+  if (!hit) throw new Error('No area named "' + spec.slice(hash + 1) + '" in ' + file);
+  const coords = ((hit.match(/<coordinates>([\s\S]*?)<\/coordinates>/) || [])[1] || '').trim().split(/\s+/)
+    .map(t => t.split(',').map(Number)).filter(p => p.length >= 2 && !isNaN(p[0]) && !isNaN(p[1])).map(p => [p[1], p[0]]);   // [lat, lon]
+  if (coords.length < 3) throw new Error('Area "' + spec + '" has no polygon');
+  return AREA_CACHE_[k] = coords;
+}
+function pointInPoly_(lat, lon, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const yi = poly[i][0], xi = poly[i][1], yj = poly[j][0], xj = poly[j][1];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function metersToEdge_(lat, lon, poly) {   // flat-earth distance — fine at city scale
+  const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+  let best = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const ax = (poly[j][1] - lon) * kx, ay = (poly[j][0] - lat) * ky, bx = (poly[i][1] - lon) * kx, by = (poly[i][0] - lat) * ky;
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    let t = L ? -(ax * dx + ay * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+// Members of an area, from every Data row: parcel/address points by polygon; approximate points by their
+// subdivision's majority (≥3 placed homes, ≥80% in this area); anything else is left out and counted.
+function areaMembers_(area) {
+  const k = 'mem:' + area.spec;
+  if (AREA_CACHE_[k]) return AREA_CACHE_[k];
+  const poly = areaPolygon_(area.spec);
+  const sh = SpreadsheetApp.getActive().getSheetByName('Data');
+  const v = sh.getDataRange().getValues();
+  const hdr = v[0].map(h => canonHeader_(String(h)));
+  const c = h => hdr.indexOf(h);
+  const iM = c('MLS#'), iLa = c('Lat'), iLo = c('Lon'), iG = c('GeoSource'), iS = c('Subdivision');
+  if (iLa < 0 || iLo < 0) throw new Error('Area markets need parcel GPS — run 📍 Fill Parcel GPS first');
+  const set = new Set(), subIn = {}, subAll = {}, pending = [];
+  let near = 0, flagged = 0;
+  for (let r = 1; r < v.length; r++) {
+    const mls = String(v[r][iM] || '').trim(); if (!mls) continue;
+    const src = String(v[r][iG] || ''), sub = String(v[r][iS] || '').trim().toUpperCase();
+    const lat = Number(v[r][iLa]), lon = Number(v[r][iLo]);
+    if ((src === 'parcel' || src === 'address') && lat && lon) {
+      const inside = pointInPoly_(lat, lon, poly);
+      if (sub) { subAll[sub] = (subAll[sub] || 0) + 1; if (inside) subIn[sub] = (subIn[sub] || 0) + 1; }
+      if (inside) { set.add(mls); if (metersToEdge_(lat, lon, poly) < 50) near++; }
+    } else pending.push({ mls, sub });
+  }
+  pending.forEach(p => {
+    const all = subAll[p.sub] || 0, inn = subIn[p.sub] || 0;
+    if (p.sub && all >= 3 && inn / all >= 0.8) set.add(p.mls);
+    else if (!(p.sub && all >= 3 && inn / all <= 0.2)) flagged++;   // clearly the other side = not ours, not flagged
+  });
+  return AREA_CACHE_[k] = { set, near, flagged, name: area.name };
+}
+function areaQuality_(cityFilter) {
+  const m = areaMembers_(cityFilter.area);
+  return { name: m.name, assigned: m.set.size, flagged: m.flagged, near: m.near };
 }
 
 // Applied on every load (bound mode). In library mode setContext() re-applies per sheet.
