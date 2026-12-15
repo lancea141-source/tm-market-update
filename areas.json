@@ -51,11 +51,12 @@
   "path": "eagle-mountain-city-center/",
   "county": "Utah",
   "parent": "eagle-mountain",
-  "latestMonth": "2026-10",
+  "latestMonth": "2026-11",
   "months": [
    "2026-08",
    "2026-09",
-   "2026-10"
+   "2026-10",
+   "2026-11"
   ],
   "hasVideo": false,
   "status": "live"
